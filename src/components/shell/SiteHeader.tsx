@@ -82,7 +82,7 @@ export function SiteHeader({ data }: { data: HeaderData }) {
 
 	return (
 		<>
-			<header className='navbar-color sticky top-0 z-50 w-full border-b xl:relative'>
+			<header data-site-header className='navbar-color sticky top-0 z-50 w-full border-b xl:relative'>
 				<div className='relative flex h-16 items-stretch px-4 xl:px-5'>
 					<BurgerMenu className='self-center xl:hidden' />
 

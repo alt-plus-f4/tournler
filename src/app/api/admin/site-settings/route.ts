@@ -15,12 +15,25 @@ async function authorize() {
 	return { session };
 }
 
-const view = (row: SiteSettings) => ({ defaultTheme: themeIdFromEnum(row.defaultTheme), playerBadgeChoice: row.playerBadgeChoice, updatedAt: row.updatedAt });
+const view = (row: SiteSettings) => ({
+	defaultTheme: themeIdFromEnum(row.defaultTheme),
+	playerBadgeChoice: row.playerBadgeChoice,
+	siteOpen: row.siteOpen,
+	launchAt: row.launchAt,
+	loginsEnabled: row.loginsEnabled,
+	userRegistrationEnabled: row.userRegistrationEnabled,
+	teamRegistrationEnabled: row.teamRegistrationEnabled,
+	updatedAt: row.updatedAt,
+});
+
+const LAUNCH_SWITCHES = ['siteOpen', 'loginsEnabled', 'userRegistrationEnabled', 'teamRegistrationEnabled'] as const;
 
 /**
  * GET /api/admin/site-settings — the site settings singleton (created with defaults on first access).
  * PATCH /api/admin/site-settings — `{ defaultTheme?: 'mono' | 'mocha' | 'gruvbox' | 'nord' | 'rosepine',
- * playerBadgeChoice?: boolean }`. Appearance/recognition settings, so gated on `content:manage`.
+ * playerBadgeChoice?: boolean, siteOpen?: boolean, launchAt?: ISO string | null, loginsEnabled?: boolean,
+ * userRegistrationEnabled?: boolean, teamRegistrationEnabled?: boolean }`. Gated on `content:manage`;
+ * the launch fields are described in src/lib/launch.ts.
  * Writes flush the `site` cache tag (root layout theme) through the Prisma extension.
  */
 export async function GET() {
@@ -52,7 +65,20 @@ export async function PATCH(request: Request) {
 		if (typeof body.playerBadgeChoice !== 'boolean') return NextResponse.json({ error: 'playerBadgeChoice must be a boolean' }, { status: 400 });
 		data.playerBadgeChoice = body.playerBadgeChoice;
 	}
-	if (Object.keys(data).length === 0) return NextResponse.json({ error: 'Send defaultTheme and/or playerBadgeChoice' }, { status: 400 });
+	for (const key of LAUNCH_SWITCHES) {
+		if (body[key] === undefined) continue;
+		if (typeof body[key] !== 'boolean') return NextResponse.json({ error: `${key} must be a boolean` }, { status: 400 });
+		data[key] = body[key];
+	}
+	if (body.launchAt !== undefined) {
+		if (body.launchAt === null) data.launchAt = null;
+		else {
+			const at = typeof body.launchAt === 'string' ? new Date(body.launchAt) : null;
+			if (!at || Number.isNaN(at.getTime())) return NextResponse.json({ error: 'launchAt must be an ISO date or null' }, { status: 400 });
+			data.launchAt = at;
+		}
+	}
+	if (Object.keys(data).length === 0) return NextResponse.json({ error: 'Nothing to update' }, { status: 400 });
 
 	try {
 		const row = await db.siteSettings.upsert({

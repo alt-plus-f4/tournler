@@ -9,6 +9,8 @@ import { db, baseDb } from '@/lib/db';
 import { activeBanWhere, toActiveBan } from '@/lib/bans';
 import { cachedQuery, REVALIDATE } from '@/lib/cache/cached-query';
 import { CACHE_TAGS } from '@/lib/cache/tags';
+import { readLaunchSettings } from '@/lib/launch';
+import { isAdminRole } from '@/lib/helpers/permission-map';
 
 /**
  * The `jwt` callback runs on almost every authenticated request (see getAuthSession /
@@ -94,6 +96,9 @@ export const authOptions: NextAuthOptions = {
 	},
 	pages: {
 		signIn: '/sign-in',
+		// Refused sign-ins (launch switches below) land back on the sign-in page with ?error=, which
+		// explains why, instead of NextAuth's bare built-in error page.
+		error: '/sign-in',
 	},
 	providers: [
 		EmailProvider({
@@ -118,8 +123,32 @@ export const authOptions: NextAuthOptions = {
 		}),
 	],
 	callbacks: {
-		async signIn() {
-			// Allow sign-in to proceed for providers; account linking is handled later
+		async signIn({ user, account }) {
+			// Launch switches (Admin → Settings → Launch, src/lib/launch.ts). For email this runs
+			// before the magic link is sent, so a refused address gets no mail. Refusals surface as
+			// AccessDenied on /sign-in. Account linking is handled later, in the jwt callback.
+			const launch = await readLaunchSettings();
+			if (launch.loginsEnabled && launch.userRegistrationEnabled) return true;
+
+			// Who is this? An existing account (by provider link, or by address for email) and its role.
+			const existing =
+				account?.provider === 'email'
+					? user.email
+						? await db.user.findUnique({ where: { email: user.email }, select: { role: true } })
+						: null
+					: account
+						? ((
+								await db.account.findUnique({
+									where: { provider_providerAccountId: { provider: account.provider, providerAccountId: account.providerAccountId } },
+									select: { user: { select: { role: true } } },
+								})
+							)?.user ?? null)
+						: null;
+
+			// Staff are never locked out, so they can prepare the site before it opens.
+			if (existing && isAdminRole(existing.role)) return true;
+			if (!launch.loginsEnabled) return false;
+			if (!existing && !launch.userRegistrationEnabled) return false;
 			return true;
 		},
 

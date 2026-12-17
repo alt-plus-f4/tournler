@@ -3,6 +3,8 @@ import { db } from '@/lib/db';
 import { getAuthSession } from '@/lib/auth';
 import { userHasPermission } from '@/lib/helpers/permissions';
 import { teamEligibility } from '@/lib/games/eligibility';
+import { readLaunchSettings } from '@/lib/launch';
+import { isAdminRole } from '@/lib/helpers/permission-map';
 
 async function assertCanManageTeamRoster(userId: string, teamId: number) {
 	const team = await db.cs2Team.findUnique({ where: { id: teamId }, select: { capitanId: true, members: { select: { id: true } } } });
@@ -125,6 +127,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
 		const session = await getAuthSession();
 		if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
+		// Site-wide switch (Admin → Settings → Launch). Staff can still set teams up before it opens.
+		if (!isAdminRole(session.user.role) && !(await readLaunchSettings()).teamRegistrationEnabled) {
+			return NextResponse.json({ error: 'Team registration is closed right now', code: 'TEAM_REGISTRATION_CLOSED' }, { status: 403 });
+		}
+
 		const { slug } = await params;
 		const tournamentId = parseInt(slug, 10);
 		const { teamId, slotIds } = await request.json();
@@ -203,6 +210,11 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ sl
 	try {
 		const session = await getAuthSession();
 		if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+
+		// Site-wide switch (Admin → Settings → Launch). Staff can still set teams up before it opens.
+		if (!isAdminRole(session.user.role) && !(await readLaunchSettings()).teamRegistrationEnabled) {
+			return NextResponse.json({ error: 'Team registration is closed right now', code: 'TEAM_REGISTRATION_CLOSED' }, { status: 403 });
+		}
 
 		const { slug } = await params;
 		const tournamentId = parseInt(slug, 10);

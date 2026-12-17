@@ -856,6 +856,18 @@ model SiteSettings {
   // Players may hide their own badges and choose which one sits on their avatar.
   playerBadgeChoice Boolean @default(true) @map("player_badge_choice")
 
+  // Launch controls (Admin → Settings → Launch; src/lib/launch.ts). Staff are never locked out by these.
+  // siteOpen false = every public page shows the coming-soon screen.
+  siteOpen                Boolean   @default(true) @map("site_open")
+  // Countdown target on the coming-soon screen; null hides the countdown.
+  launchAt                DateTime? @map("launch_at")
+  // Existing players may sign in.
+  loginsEnabled           Boolean   @default(true) @map("logins_enabled")
+  // New accounts may be created (first Discord / email sign-in).
+  userRegistrationEnabled Boolean   @default(true) @map("user_registration_enabled")
+  // Teams may be created and signed up for tournaments.
+  teamRegistrationEnabled Boolean   @default(true) @map("team_registration_enabled")
+
   updatedAt DateTime @default(now()) @updatedAt @map("updated_at")
 
   @@map("site_settings")

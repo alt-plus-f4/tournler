@@ -10,14 +10,38 @@ export interface SiteSettingsView {
 	defaultTheme: ThemeId;
 	/** Players may hide their own badges and choose which one sits on their avatar. */
 	playerBadgeChoice: boolean;
+	/** Launch controls (src/lib/launch.ts). false = public pages show the coming-soon screen. */
+	siteOpen: boolean;
+	/** Countdown target as an ISO string (the data cache stores JSON), or null for no countdown. */
+	launchAt: string | null;
+	loginsEnabled: boolean;
+	userRegistrationEnabled: boolean;
+	teamRegistrationEnabled: boolean;
 }
 
-export const SITE_SETTINGS_DEFAULTS: SiteSettingsView = { defaultTheme: DEFAULT_THEME, playerBadgeChoice: true };
+export const SITE_SETTINGS_DEFAULTS: SiteSettingsView = {
+	defaultTheme: DEFAULT_THEME,
+	playerBadgeChoice: true,
+	siteOpen: true,
+	launchAt: null,
+	loginsEnabled: true,
+	userRegistrationEnabled: true,
+	teamRegistrationEnabled: true,
+};
 
 const loadSiteSettings = cachedQuery(
 	async (): Promise<SiteSettingsView> => {
 		const row = await db.siteSettings.findUnique({ where: { id: SITE_SETTINGS_ID } });
-		return row ? { defaultTheme: themeIdFromEnum(row.defaultTheme) ?? DEFAULT_THEME, playerBadgeChoice: row.playerBadgeChoice } : SITE_SETTINGS_DEFAULTS;
+		if (!row) return SITE_SETTINGS_DEFAULTS;
+		return {
+			defaultTheme: themeIdFromEnum(row.defaultTheme) ?? DEFAULT_THEME,
+			playerBadgeChoice: row.playerBadgeChoice,
+			siteOpen: row.siteOpen,
+			launchAt: row.launchAt?.toISOString() ?? null,
+			loginsEnabled: row.loginsEnabled,
+			userRegistrationEnabled: row.userRegistrationEnabled,
+			teamRegistrationEnabled: row.teamRegistrationEnabled,
+		};
 	},
 	['site-settings'],
 	{ tags: ['site'], revalidate: REVALIDATE.slow },
