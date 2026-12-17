@@ -1,18 +1,8 @@
 import Link from 'next/link';
-import { Roboto_Flex } from 'next/font/google';
 import { Lock } from 'lucide-react';
 import { BrandLogo } from '@/components/shell/BrandLogo';
-import { GameGlyph } from '@/components/games/GameMark';
-import { GAME_ACCENT } from '@/lib/games';
-import { cn } from '@/lib/utils';
 import { Countdown } from './Countdown';
 import { RadarBackdrop } from './RadarBackdrop';
-
-// The variable sibling of the site's Roboto: its width axis lets the headline go ultra-condensed
-// and huge while staying in the brand's family. Loaded only on this page.
-const flex = Roboto_Flex({ subsets: ['latin'], axes: ['wdth', 'opsz'], display: 'swap' });
-
-const STEPS = ['Build a team of five', 'Sign up for a bracket', 'Play on our servers'];
 
 /**
  * The full-screen coming-soon screen (/coming-soon; see src/lib/launch.ts): a pre-match radar
@@ -23,7 +13,7 @@ const STEPS = ['Build a team of five', 'Sign up for a bracket', 'Play on our ser
  */
 export function ComingSoon({ launchAt, loginsEnabled }: { launchAt: string | null; loginsEnabled: boolean }) {
 	return (
-		<section data-coming-soon className={cn(flex.className, 'fixed inset-0 z-40 isolate overflow-y-auto text-white')}>
+		<section data-coming-soon className='fixed inset-0 isolate z-40 overflow-y-auto text-white'>
 			<RadarBackdrop />
 
 			<div className='grid min-h-full grid-rows-[auto_1fr_auto] gap-10 px-6 py-6 sm:px-10 sm:py-8'>
@@ -39,20 +29,10 @@ export function ComingSoon({ launchAt, loginsEnabled }: { launchAt: string | nul
 				</header>
 
 				<div className='flex flex-col items-center justify-center text-center'>
-					<h1
-						className='cs-headline whitespace-nowrap leading-[0.82] text-white'
-						// Roboto Flex barely condenses at its heaviest weights, so width 25 at 720 is the
-						// tall, compressed setting that still keeps the counters open.
-						style={{ fontSize: 'clamp(4.5rem, 21vw, 18rem)', fontVariationSettings: '"wdth" 25, "wght" 720, "opsz" 144' }}
-					>
-						Coming soon
-					</h1>
+					{/* The site's own Roboto (root layout), at its heaviest weight, like the admin headings. */}
+					<h1 className='cs-headline whitespace-nowrap text-[clamp(2.75rem,11.5vw,10.5rem)] font-black uppercase leading-[0.9] text-white'>Coming soon</h1>
 
 					<div className='cs-after mt-8 flex flex-col items-center gap-8 sm:mt-10'>
-						<p className='max-w-[54ch] text-balance text-base leading-relaxed text-neutral-300 sm:text-lg'>
-							School tournaments for <Game game='CS2'>CS2</Game> and <Game game='LOL'>League of Legends</Game>, played on our own servers. Brackets open when the clock runs out.
-						</p>
-
 						{launchAt && <Countdown target={launchAt} />}
 
 						{!loginsEnabled && (
@@ -64,26 +44,9 @@ export function ComingSoon({ launchAt, loginsEnabled }: { launchAt: string | nul
 					</div>
 				</div>
 
-				<ol className='cs-after mx-auto flex max-w-3xl flex-col items-center gap-x-10 gap-y-2 text-sm text-neutral-400 sm:flex-row sm:justify-center'>
-					{STEPS.map((step, i) => (
-						<li key={step} className='flex items-baseline gap-2.5'>
-							<span className='font-bold tabular-nums text-white'>{i + 1}</span>
-							{step}
-						</li>
-					))}
-				</ol>
+				{/* Same height as the header, so the headline sits in the true middle of the screen. */}
+				<div aria-hidden className='h-9' />
 			</div>
 		</section>
-	);
-}
-
-/** A game's name with its mark, tinted with the same accent as its dots on the radar. */
-function Game({ game, children }: { game: 'CS2' | 'LOL'; children: React.ReactNode }) {
-	return (
-		// Plain inline (not inline-flex), so the following comma can't wrap onto its own line.
-		<span className='whitespace-nowrap font-medium' style={{ color: GAME_ACCENT[game].hex }}>
-			<GameGlyph game={game} className={cn('mr-1.5 inline-block h-[0.9em] w-[0.9em] align-[-0.1em]', game === 'LOL' && 'rounded-sm')} />
-			{children}
-		</span>
 	);
 }

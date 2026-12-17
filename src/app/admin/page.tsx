@@ -9,6 +9,7 @@ import { connectKey, loadPool } from '@/lib/admin/servers';
 import { cn } from '@/lib/utils';
 import { CompetitionControls } from './_components/CompetitionControls';
 import { ActivityPreview } from './_components/ActivityPreview';
+import { SiteStateBanner } from './_components/SiteStateBanner';
 import { KpiTiles, LiveMatches, NextTournamentAttention, OfflineServersAttention, PanelSkeleton, RecentActivity, ServerFleet, SystemStatus, TournamentPipeline } from './_components/OverviewSections';
 
 // Live counts; never prerender.
@@ -59,6 +60,10 @@ export default async function AdminDashboard() {
 					</div>
 				)}
 			</header>
+
+			<Suspense fallback={null}>
+				<SiteStateBanner />
+			</Suspense>
 
 			<Suspense fallback={<OverviewSkeleton canServers={canServers} />}>
 				<OverviewBody canServers={canServers} canTournaments={canTournaments} />

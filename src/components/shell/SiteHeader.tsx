@@ -14,10 +14,6 @@ import { NavAccount } from './NavAccount';
 import { NavLink } from './NavLink';
 import { SiteSearch } from './SiteSearch';
 
-export type HeaderData = {
-	games: Record<Game, { teams: number; openTournaments: number }>;
-} | null;
-
 /** Scroll distance (px) after which the desktop bar hands over to the floating pill. */
 const PILL_AFTER = 120;
 const DESKTOP_QUERY = '(min-width: 1280px)';
@@ -39,12 +35,6 @@ const PILL_ITEM = cn(
 	FOCUS,
 );
 const PILL_DOTS = { backgroundImage: 'radial-gradient(rgba(255,255,255,0.045) 1px, transparent 1px)', backgroundSize: '4px 4px' };
-
-function statusLine(stats: { teams: number; openTournaments: number }) {
-	const teams = `${stats.teams} ${stats.teams === 1 ? 'team' : 'teams'}`;
-	if (stats.openTournaments === 0) return teams;
-	return `${teams} · ${stats.openTournaments} open ${stats.openTournaments === 1 ? 'tournament' : 'tournaments'}`;
-}
 
 /** True on desktop once the page has scrolled past PILL_AFTER. */
 function usePillMode() {
@@ -72,12 +62,12 @@ function usePillMode() {
 }
 
 /**
- * Nav F. Desktop: a bar at the top of the page (game tabs with a status line, News/Forum,
+ * Nav F. Desktop: a bar at the top of the page (game tabs, News/Forum,
  * search, account); once scrolled it gives way to a centered floating pill with the same links.
  * Below xl: one compact sticky bar with the burger menu, logo, search and account.
  * Only one account area is mounted at a time, so the notification bell never subscribes twice.
  */
-export function SiteHeader({ data }: { data: HeaderData }) {
+export function SiteHeader() {
 	const pill = usePillMode();
 
 	return (
@@ -108,10 +98,7 @@ export function SiteHeader({ data }: { data: HeaderData }) {
 								)}
 							>
 								<GameGlyph game={game} className={cn('h-[18px] w-[18px]', game === 'LOL' && 'rounded')} />
-								<span className='text-left'>
-									<strong className='block text-[15px] font-black uppercase leading-tight tracking-[0.025em]'>{GAME_META[game].label}</strong>
-									{data && <span className='block text-[11px] font-normal text-neutral-400'>{statusLine(data.games[game])}</span>}
-								</span>
+								<strong className='text-[15px] font-black uppercase leading-tight tracking-[0.025em]'>{GAME_META[game].label}</strong>
 							</HubNavLink>
 						))}
 						{NAV_LINKS.map(({ href, label }, i) => (

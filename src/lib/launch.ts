@@ -21,15 +21,17 @@ export interface LaunchSettings {
 	loginsEnabled: boolean;
 	userRegistrationEnabled: boolean;
 	teamRegistrationEnabled: boolean;
+	/** Most teams allowed site-wide; null = no limit. */
+	teamLimit: number | null;
 }
 
-const OPEN: LaunchSettings = { siteOpen: true, loginsEnabled: true, userRegistrationEnabled: true, teamRegistrationEnabled: true };
+const OPEN: LaunchSettings = { siteOpen: true, loginsEnabled: true, userRegistrationEnabled: true, teamRegistrationEnabled: true, teamLimit: null };
 
 /** Fresh read for enforcement. A missing row means the defaults: everything open. */
 export async function readLaunchSettings(): Promise<LaunchSettings> {
 	const row = await db.siteSettings.findUnique({
 		where: { id: SITE_SETTINGS_ID },
-		select: { siteOpen: true, loginsEnabled: true, userRegistrationEnabled: true, teamRegistrationEnabled: true },
+		select: { siteOpen: true, loginsEnabled: true, userRegistrationEnabled: true, teamRegistrationEnabled: true, teamLimit: true },
 	});
 	return row ?? OPEN;
 }

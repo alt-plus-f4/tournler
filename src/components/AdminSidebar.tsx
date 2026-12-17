@@ -6,10 +6,11 @@ import { LinkPendingBar } from '@/components/shell/LinkPending';
 import { usePathname } from 'next/navigation';
 import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupLabel, SidebarHeader, SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarRail } from '@/components/ui/sidebar';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Award, Ban, Clapperboard, ExternalLink, Gamepad2, LayoutDashboard, MessagesSquare, Server, Settings, ShieldCheck, Star, Trophy, UserCog, Users } from 'lucide-react';
+import { Award, Ban, Clapperboard, ExternalLink, Gamepad2, LayoutDashboard, MessagesSquare, Server, Settings, Star, Trophy, UserCog, Users } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { AdminSidebarData } from '@/lib/admin/nav-types';
 import { BUILD_INFO } from '@/lib/build-info';
+import { SuGamingMark } from '@/components/shell/SuGamingMark';
 
 type Counts = AdminSidebarData['counts'];
 type ChipTone = 'neutral' | 'live';
@@ -114,11 +115,11 @@ export function AdminSidebar({ data, ...props }: React.ComponentProps<typeof Sid
 					className='flex items-center gap-3 p-3.5 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring'
 				>
 					<span aria-hidden className='flex h-9 w-9 items-center justify-center rounded-lg bg-foreground text-background'>
-						<ShieldCheck size={20} />
+						<SuGamingMark className='h-6 w-6' />
 					</span>
 					<span className='flex flex-col leading-tight'>
 						<span className='text-sm font-black uppercase tracking-wide'>Admin</span>
-						<span className='text-[11px] font-bold uppercase tracking-[0.2em] text-muted-foreground'>Tournler</span>
+						<span className='text-[11px] font-bold uppercase tracking-[0.2em] text-muted-foreground'>SU Gaming</span>
 					</span>
 				</Link>
 			</SidebarHeader>
