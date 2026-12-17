@@ -548,6 +548,24 @@ body:has([data-coming-soon]) :is([data-site-header], [data-site-footer]) {
 .cs-after {
 	animation: cs-fade-in 700ms 650ms ease-out both;
 }
+/* Launch clock: a digit that changes is remounted (keyed by its value) and rolls in from above,
+   so each second only the digits that moved animate, like a flip clock. */
+@keyframes cs-digit-in {
+	from {
+		opacity: 0;
+		transform: translateY(-0.55em);
+		filter: blur(3px);
+	}
+	to {
+		opacity: 1;
+		transform: translateY(0);
+		filter: blur(0);
+	}
+}
+.cs-digit {
+	display: inline-block;
+	animation: cs-digit-in 450ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
 
 @media (prefers-reduced-motion: reduce) {
 	.radar-sweep {
@@ -567,6 +585,9 @@ body:has([data-coming-soon]) :is([data-site-header], [data-site-footer]) {
 	.cs-after {
 		animation-duration: 1ms;
 		animation-delay: 0ms;
+	}
+	.cs-digit {
+		animation: none;
 	}
 }
 

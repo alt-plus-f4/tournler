@@ -23,6 +23,7 @@ const view = (row: SiteSettings) => ({
 	loginsEnabled: row.loginsEnabled,
 	userRegistrationEnabled: row.userRegistrationEnabled,
 	teamRegistrationEnabled: row.teamRegistrationEnabled,
+	teamLimit: row.teamLimit,
 	updatedAt: row.updatedAt,
 });
 
@@ -32,7 +33,7 @@ const LAUNCH_SWITCHES = ['siteOpen', 'loginsEnabled', 'userRegistrationEnabled',
  * GET /api/admin/site-settings — the site settings singleton (created with defaults on first access).
  * PATCH /api/admin/site-settings — `{ defaultTheme?: 'mono' | 'mocha' | 'gruvbox' | 'nord' | 'rosepine',
  * playerBadgeChoice?: boolean, siteOpen?: boolean, launchAt?: ISO string | null, loginsEnabled?: boolean,
- * userRegistrationEnabled?: boolean, teamRegistrationEnabled?: boolean }`. Gated on `content:manage`;
+ * userRegistrationEnabled?: boolean, teamRegistrationEnabled?: boolean, teamLimit?: number (1–10000) | null }`. Gated on `content:manage`;
  * the launch fields are described in src/lib/launch.ts.
  * Writes flush the `site` cache tag (root layout theme) through the Prisma extension.
  */
@@ -77,6 +78,11 @@ export async function PATCH(request: Request) {
 			if (!at || Number.isNaN(at.getTime())) return NextResponse.json({ error: 'launchAt must be an ISO date or null' }, { status: 400 });
 			data.launchAt = at;
 		}
+	}
+	if (body.teamLimit !== undefined) {
+		if (body.teamLimit !== null && !(Number.isInteger(body.teamLimit) && body.teamLimit >= 1 && body.teamLimit <= 10_000))
+			return NextResponse.json({ error: 'teamLimit must be a whole number from 1 to 10000, or null for no limit' }, { status: 400 });
+		data.teamLimit = body.teamLimit;
 	}
 	if (Object.keys(data).length === 0) return NextResponse.json({ error: 'Nothing to update' }, { status: 400 });
 

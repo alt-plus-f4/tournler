@@ -867,6 +867,8 @@ model SiteSettings {
   userRegistrationEnabled Boolean   @default(true) @map("user_registration_enabled")
   // Teams may be created and signed up for tournaments.
   teamRegistrationEnabled Boolean   @default(true) @map("team_registration_enabled")
+  // Most teams that may exist site-wide (both games); once reached, team creation stops. null = no limit.
+  teamLimit               Int?      @map("team_limit")
 
   updatedAt DateTime @default(now()) @updatedAt @map("updated_at")
 

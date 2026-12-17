@@ -54,8 +54,13 @@ export async function POST(request: Request) {
 	if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
 	// Site-wide switch (Admin → Settings → Launch). Staff can still set teams up before it opens.
-	if (!isAdminRole(session.user.role) && !(await readLaunchSettings()).teamRegistrationEnabled) {
-		return NextResponse.json({ error: 'Team registration is closed right now', code: 'TEAM_REGISTRATION_CLOSED' }, { status: 403 });
+	if (!isAdminRole(session.user.role)) {
+		const launch = await readLaunchSettings();
+		if (!launch.teamRegistrationEnabled) return NextResponse.json({ error: 'Team registration is closed right now', code: 'TEAM_REGISTRATION_CLOSED' }, { status: 403 });
+		// Site-wide cap (Admin → Settings → Launch): once reached, no new teams until staff raise it.
+		if (launch.teamLimit !== null && (await db.cs2Team.count()) >= launch.teamLimit) {
+			return NextResponse.json({ error: 'Team registration is full: the maximum number of teams has been reached', code: 'TEAM_LIMIT_REACHED' }, { status: 403 });
+		}
 	}
 
 	const body = await request.json().catch(() => null);
