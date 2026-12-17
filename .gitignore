@@ -77,3 +77,4 @@ next-env.d.ts
 
 # DB dumps (scripts/db-export.mjs) — user data, never commit
 /exports
+.env*

@@ -30,7 +30,9 @@ try {
 	const tables = await db.$queryRawUnsafe(
 		`SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE' AND table_name <> '_prisma_migrations' ORDER BY table_name`,
 	);
-	const migrations = await db.$queryRawUnsafe(`SELECT migration_name FROM "_prisma_migrations" WHERE finished_at IS NOT NULL ORDER BY migration_name`);
+	// A database that was never migrated (e.g. built with `prisma db push`) has no history table.
+	const [{ has }] = await db.$queryRawUnsafe(`SELECT to_regclass('public._prisma_migrations') IS NOT NULL AS has`);
+	const migrations = has ? await db.$queryRawUnsafe(`SELECT migration_name FROM "_prisma_migrations" WHERE finished_at IS NOT NULL ORDER BY migration_name`) : [];
 
 	const dump = { exportedAt: new Date().toISOString(), migrations: migrations.map((m) => m.migration_name), tables: {} };
 	for (const { table_name: name } of tables) {

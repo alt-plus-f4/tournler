@@ -59,8 +59,17 @@ try {
 			for (const name of names) {
 				const rows = dump.tables[name];
 				if (rows.length === 0) continue;
-				// Columns added by later migrations come back NULL/default; columns dropped since are ignored.
-				await tx.$executeRawUnsafe(`INSERT INTO "${name}" SELECT * FROM jsonb_populate_recordset(NULL::"${name}", $1::jsonb)`, JSON.stringify(rows));
+				// Only insert columns that exist on both sides: columns added by later migrations then get their
+				// DEFAULT (a NOT NULL column would reject the NULL that SELECT * would give), and columns
+				// dropped since are ignored.
+				const cols = await tx.$queryRawUnsafe(`SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = $1`, name);
+				const present = new Set(rows.flatMap((r) => Object.keys(r)));
+				const list = cols
+					.map((c) => c.column_name)
+					.filter((c) => present.has(c))
+					.map((c) => `"${c}"`)
+					.join(', ');
+				await tx.$executeRawUnsafe(`INSERT INTO "${name}" (${list}) SELECT ${list} FROM jsonb_populate_recordset(NULL::"${name}", $1::jsonb)`, JSON.stringify(rows));
 				console.log(`${name.padEnd(28)} ${String(rows.length).padStart(6)} rows`);
 			}
 
