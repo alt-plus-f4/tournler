@@ -9,6 +9,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Award, Ban, Clapperboard, ExternalLink, Gamepad2, LayoutDashboard, MessagesSquare, Server, Settings, ShieldCheck, Star, Trophy, UserCog, Users } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { AdminSidebarData } from '@/lib/admin/nav-types';
+import { BUILD_INFO } from '@/lib/build-info';
 
 type Counts = AdminSidebarData['counts'];
 type ChipTone = 'neutral' | 'live';
@@ -155,20 +156,54 @@ export function AdminSidebar({ data, ...props }: React.ComponentProps<typeof Sid
 					))}
 				</nav>
 			</SidebarContent>
-			<SidebarFooter className='flex-row items-center gap-2.5 border-t border-border p-3'>
-				<Suspense fallback={<span className='flex-1' />}>
-					<CurrentUser data={data} />
-				</Suspense>
-				<Link
-					href='/'
-					aria-label='View site'
-					title='View site'
-					className='flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-md border border-border text-neutral-300 transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
-				>
-					<ExternalLink aria-hidden size={14} />
-				</Link>
+			<SidebarFooter className='gap-2 border-t border-border p-3'>
+				<div className='flex items-center gap-2.5'>
+					<Suspense fallback={<span className='flex-1' />}>
+						<CurrentUser data={data} />
+					</Suspense>
+					<Link
+						href='/'
+						aria-label='View site'
+						title='View site'
+						className='flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-md border border-border text-neutral-300 transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+					>
+						<ExternalLink aria-hidden size={14} />
+					</Link>
+				</div>
+				<BuildLine />
 			</SidebarFooter>
 			<SidebarRail />
 		</Sidebar>
+	);
+}
+
+/**
+ * Which build this is (BUILD_INFO, captured in next.config.mjs): version and short commit, the
+ * commit linking to GitHub with its message as the tooltip. Hidden when the sidebar is collapsed.
+ */
+function BuildLine() {
+	const { version, shortCommit, message, commitUrl } = BUILD_INFO;
+	if (!version && !shortCommit) return null;
+	const commitClass = 'font-mono text-neutral-400';
+	return (
+		<p className='flex min-w-0 items-center gap-2 px-0.5 text-[11px] text-neutral-500 group-data-[collapsible=icon]:hidden'>
+			{version && <span>v{version}</span>}
+			{shortCommit &&
+				(commitUrl ? (
+					<a
+						href={commitUrl}
+						target='_blank'
+						rel='noreferrer'
+						title={message || undefined}
+						className={cn(commitClass, 'rounded-sm underline-offset-2 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring')}
+					>
+						{shortCommit}
+					</a>
+				) : (
+					<span className={commitClass} title={message || undefined}>
+						{shortCommit}
+					</span>
+				))}
+		</p>
 	);
 }
