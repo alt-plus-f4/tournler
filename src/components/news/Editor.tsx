@@ -86,7 +86,7 @@ export const Editor: React.FC<EditorProps> = ({ post }) => {
 			isFeatured: post?.isFeatured ?? false,
 		},
 	});
-	const ref = useRef<EditorJS>();
+	const ref = useRef<EditorJS | undefined>(undefined);
 	const _titleRef = useRef<HTMLTextAreaElement | null>(null);
 	const router = useRouter();
 	const [isMounted, setIsMounted] = useState<boolean>(false);

@@ -56,7 +56,7 @@ function useInvitableUsers(teamId: number, query: string, isOpen: boolean) {
 
 /** The search palette and invite confirmation, loaded by UsersSearch the first time its trigger is clicked. */
 export default function UsersSearchPalette({ open: isOpen, onOpenChange: setIsOpen, teamId, game, invitedPlayers }: UsersSearchPaletteProps) {
-	const [dialog, setDialog] = useState<JSX.Element | undefined>();
+	const [dialog, setDialog] = useState<React.JSX.Element | undefined>();
 	const [localInvitedUserIds, setLocalInvitedUserIds] = useState<string[]>([]);
 	const [query, setQuery] = useState('');
 	const { users: allUsers, loading } = useInvitableUsers(teamId, query, isOpen);
