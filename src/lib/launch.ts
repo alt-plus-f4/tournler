@@ -54,4 +54,3 @@ export async function isSiteOpen(): Promise<boolean> {
 	}
 	return siteOpenMemo.value;
 }
-

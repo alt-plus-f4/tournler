@@ -79,10 +79,7 @@ const FLOOR = '#070a0b';
 export function RadarBackdrop() {
 	return (
 		<div aria-hidden className='pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-black'>
-			<div
-				className='radar absolute left-1/2 top-1/2 aspect-square w-[max(104vmin,720px)] -translate-x-1/2 -translate-y-1/2'
-				style={{ '--radar-period': `${SWEEP_SECONDS}s` } as CSSProperties}
-			>
+			<div className='radar absolute left-1/2 top-1/2 aspect-square w-[max(104vmin,720px)] -translate-x-1/2 -translate-y-1/2' style={{ '--radar-period': `${SWEEP_SECONDS}s` } as CSSProperties}>
 				<svg viewBox='0 0 1000 1000' className='absolute inset-0 h-full w-full'>
 					<defs>
 						<pattern id='radar-grid' width='50' height='50' patternUnits='userSpaceOnUse'>

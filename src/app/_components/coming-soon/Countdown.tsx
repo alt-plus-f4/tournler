@@ -46,9 +46,7 @@ export function Countdown({ target }: { target: string }) {
 			<p aria-hidden className='flex items-baseline gap-4 tabular-nums sm:gap-6' style={{ fontVariationSettings: '"wdth" 60' }}>
 				{UNITS.map(({ unit }, i) => (
 					<span key={unit} className='flex items-baseline gap-1'>
-						<span className={i === 3 ? 'text-4xl font-light text-neutral-400 sm:text-5xl' : 'text-4xl font-light text-white sm:text-5xl'}>
-							{parts ? String(parts[i]).padStart(2, '0') : '--'}
-						</span>
+						<span className={i === 3 ? 'text-4xl font-light text-neutral-400 sm:text-5xl' : 'text-4xl font-light text-white sm:text-5xl'}>{parts ? String(parts[i]).padStart(2, '0') : '--'}</span>
 						<span className='text-base text-neutral-500'>{unit}</span>
 					</span>
 				))}

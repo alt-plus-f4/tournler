@@ -164,9 +164,7 @@ function LaunchSection({ initial, canEdit, readOnly }: { initial: LaunchSettings
 	};
 
 	const setSiteOpen = (next: boolean) => {
-		const question = next
-			? 'Open the website to everyone? The coming-soon screen goes away for all visitors.'
-			: 'Close the website? Everyone except staff will see the coming-soon screen.';
+		const question = next ? 'Open the website to everyone? The coming-soon screen goes away for all visitors.' : 'Close the website? Everyone except staff will see the coming-soon screen.';
 		if (!window.confirm(question)) return;
 		void save('siteOpen', { siteOpen: next }, next ? 'Website is open' : 'Website closed: coming-soon screen is on');
 	};
@@ -200,10 +198,7 @@ function LaunchSection({ initial, canEdit, readOnly }: { initial: LaunchSettings
 				)
 			}
 		>
-			<Row
-				title='Website'
-				description='Closed: every public page shows the coming-soon screen, without the navbar. Staff still see the full site, and Admin and sign-in keep working.'
-			>
+			<Row title='Website' description='Closed: every public page shows the coming-soon screen, without the navbar. Staff still see the full site, and Admin and sign-in keep working.'>
 				<div className='flex flex-wrap items-center gap-3'>
 					<Toggle checked={launch.siteOpen} onChange={setSiteOpen} label={launch.siteOpen ? 'Open to everyone' : 'Closed (coming soon)'} disabled={busy('siteOpen')} />
 					<StatusPill tone={launch.siteOpen ? 'ready' : 'hold'}>{launch.siteOpen ? 'Live' : 'Coming soon'}</StatusPill>
