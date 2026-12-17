@@ -3,7 +3,7 @@ import { cache, Suspense } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { notFound } from 'next/navigation';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Hourglass } from 'lucide-react';
 
 import { getAuthSession } from '@/lib/auth';
 import { fetchUserTeams } from '@/lib/helpers/fetch-user-team';
@@ -43,10 +43,10 @@ const getTournament = cache(async (slug: string) => {
 	return getTournamentDetail(id);
 });
 
-type Registration = { label: string; detail: string; open: boolean; full: boolean };
+type Registration = { label: string; detail: string; open: boolean; full: boolean; comingSoon?: boolean };
 
 /** What the register button can actually do right now, stated plainly. */
-function getRegistration(t: { status: string; startDate: Date; teamCapacity: number; teams: unknown[] }): Registration {
+function getRegistration(t: { status: string; startDate: Date; teamCapacity: number; teams: unknown[]; registrationOpen: boolean }): Registration {
 	const count = t.teams.length;
 	const full = count >= t.teamCapacity;
 	const teams = `${count}/${t.teamCapacity} teams`;
@@ -55,6 +55,12 @@ function getRegistration(t: { status: string; startDate: Date; teamCapacity: num
 	if (t.status === 'ONGOING') return { label: 'In progress', detail: `Registration closed · ${teams}`, open: false, full };
 	// Scheduled start has passed but nobody has started it yet (the start is manual or cron-driven).
 	if (t.startDate.getTime() <= Date.now()) return { label: 'Start pending', detail: `Waiting for the organizer to start · ${teams}`, open: false, full };
+	// Staff haven't opened sign-ups yet (/admin/tournaments/[id] → Registration).
+	if (!t.registrationOpen) {
+		// Closed again after teams signed up: say so plainly rather than promising it's "coming".
+		if (count > 0) return { label: 'Registration closed', detail: `${teams} registered`, open: false, full };
+		return { label: 'Registration coming soon', detail: `${t.teamCapacity} team slots`, open: false, full, comingSoon: true };
+	}
 	if (full) return { label: 'Full', detail: `All ${t.teamCapacity} slots are taken`, open: true, full };
 	return { label: 'Registration open', detail: `${teams} registered`, open: true, full };
 }
@@ -160,6 +166,7 @@ export default async function TournamentPage({ params }: TournamentPageProps) {
 	}
 	const timeLeftToJoin = Math.max(tournament.startDate.getTime() - Date.now(), 0);
 	const joinTarget = { id: tournament.id, name: tournament.name, startDate: tournament.startDate.toISOString() };
+	const timeSlots = tournament.timeSlots.map((s) => ({ id: s.id, stage: s.stage, startsAt: s.startsAt.toISOString() }));
 
 	return (
 		<Card className='mx-auto mt-8 mb-12 w-[calc(100%-2rem)] overflow-hidden border-none bg-transparent sm:w-5/6'>
@@ -202,17 +209,29 @@ export default async function TournamentPage({ params }: TournamentPageProps) {
 								/>
 							</div>
 						)}
-						<div>
-							<p className='text-sm font-bold text-white'>{registration.label}</p>
-							<p className='font-mono text-xs tabular-nums text-muted-foreground'>{registration.detail}</p>
-						</div>
+						{registration.comingSoon ? (
+							<div className='flex items-center gap-3 rounded-md border border-white/15 bg-black/60 px-3.5 py-2.5 backdrop-blur-sm'>
+								<Hourglass className='h-4 w-4 shrink-0 text-neutral-300' aria-hidden />
+								<div className='text-left'>
+									<p className='text-sm font-bold text-white'>{registration.label}</p>
+									<p className='text-xs text-muted-foreground'>
+										<span className='font-mono tabular-nums'>{registration.detail}</span> · sign-ups open here once the organizer is ready
+									</p>
+								</div>
+							</div>
+						) : (
+							<div>
+								<p className='text-sm font-bold text-white'>{registration.label}</p>
+								<p className='font-mono text-xs tabular-nums text-muted-foreground'>{registration.detail}</p>
+							</div>
+						)}
 						{registration.open && timeLeftToJoin > 0 && (
 							<div className='text-muted-foreground'>
 								<Timer timeLeft={timeLeftToJoin} />
 							</div>
 						)}
 
-						{registration.open && userTeam && !gate && <JoinLeaveButton timeLeftToJoin={timeLeftToJoin} tournament={joinTarget} team={userTeam} isFull={registration.full} />}
+						{registration.open && userTeam && !gate && <JoinLeaveButton timeLeftToJoin={timeLeftToJoin} tournament={joinTarget} team={userTeam} isFull={registration.full} timeSlots={timeSlots} />}
 						{registration.open && userTeam && gate && user && (
 							<RegistrationGate game={tournament.game} teamName={userTeam.name} viewerId={user.id} viewerNeedsLink={gate.viewerNeedsLink} missingCount={gate.missingCount} roster={gate.roster} />
 						)}

@@ -6,7 +6,7 @@ import { LinkPendingBar } from '@/components/shell/LinkPending';
 import { usePathname } from 'next/navigation';
 import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupLabel, SidebarHeader, SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarRail } from '@/components/ui/sidebar';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Award, Ban, ExternalLink, Gamepad2, LayoutDashboard, MessagesSquare, Server, Settings, ShieldCheck, Star, Trophy, UserCog, Users } from 'lucide-react';
+import { Award, Ban, Clapperboard, ExternalLink, Gamepad2, LayoutDashboard, MessagesSquare, Server, Settings, ShieldCheck, Star, Trophy, UserCog, Users } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { AdminSidebarData } from '@/lib/admin/nav-types';
 
@@ -46,6 +46,7 @@ const NAV: { title: string; items: NavItem[] }[] = [
 		title: 'Content',
 		items: [
 			{ title: 'Featured & homepage', url: '/admin/featured', icon: Star },
+			{ title: 'Latest activity', url: '/admin/activity', icon: Clapperboard },
 			{ title: 'Forum', url: '/admin/forum', icon: MessagesSquare, chip: (c) => ({ label: fmt(c.forumThreads), tone: 'neutral', srLabel: `${c.forumThreads} threads` }) },
 		],
 	},

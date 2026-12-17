@@ -74,3 +74,6 @@ next-env.d.ts
 # --output-path from the repo root drops a bare `localhost/<hash>/` dashboard build here instead.
 .unlighthouse/
 /localhost/
+
+# DB dumps (scripts/db-export.mjs) — user data, never commit
+/exports

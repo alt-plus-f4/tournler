@@ -102,6 +102,8 @@ export interface Cs2Tournament {
 	format: TournamentFormat;
 	/** Set only for format === 'SWISS' — the admin-configured round count. */
 	swissRounds?: number | null;
+	/** False = "Registration coming soon" (staff open it on /admin/tournaments/[id]). */
+	registrationOpen?: boolean;
 	/** CS2 (hosted servers) or LOL (results recorded by staff). Optional: older payloads omit it (= CS2). */
 	game?: 'CS2' | 'LOL';
 	isFeatured: boolean;

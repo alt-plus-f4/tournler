@@ -194,6 +194,7 @@ model User {
   matchParticipations  MatchParticipant[]
   draftPicks           MatchDraftPick[]
   predictions          Prediction[]
+  pickemPicks          PickemPick[]
 
   accounts Account[]
   sessions Session[]
@@ -243,6 +244,15 @@ model Cs2Tournament {
   // Whether signed-in users can predict match winners for this tournament.
   predictionsEnabled Boolean @default(true) @map("predictions_enabled")
 
+  // Registration shows "coming soon" until staff open it (/admin/tournaments/[id]). The API refuses
+  // registrations while this is false, on top of the UPCOMING/start-date rule.
+  registrationOpen Boolean @default(false) @map("registration_open")
+
+  // Quarter/semi-final kickoff options; teams mark which they can play when they register.
+  timeSlots TournamentTimeSlot[]
+  // HLTV-style playoff bracket pick'em (single elimination only), opened and stopped by staff.
+  pickem    PickemEvent?
+
   organizerId String @map("organizer_id")
   organizer   User   @relation("TournamentOrganizers", fields: [organizerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
@@ -276,12 +286,13 @@ model Cs2Team {
   Cs2Tournament   Cs2Tournament?      @relation("TournamentTeams", fields: [cs2TournamentId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   cs2TournamentId Int?                @map("cs2_tournament_id")
 
-  matchesAsTeamA   Matches[]         @relation("MatchTeamA")
-  matchesAsTeamB   Matches[]         @relation("MatchTeamB")
-  matchesAsWinner  Matches[]         @relation("MatchWinner")
+  matchesAsTeamA   Matches[]              @relation("MatchTeamA")
+  matchesAsTeamB   Matches[]              @relation("MatchTeamB")
+  matchesAsWinner  Matches[]              @relation("MatchWinner")
   playerMatchStats PlayerMatchStat[]
   mapActions       MatchMapAction[]
   mapWins          MatchMap[]
+  slotAvailability TeamSlotAvailability[]
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -1094,4 +1105,119 @@ model RiotAccount {
   updatedAt DateTime @updatedAt @map("updated_at")
 
   @@map("riot_accounts")
+}
+
+enum PlayoffStage {
+  QUARTERFINAL
+  SEMIFINAL
+
+  @@map("playoff_stage")
+}
+
+/// A kickoff option staff offer for one playoff stage. Teams pick the ones they can make when they
+/// register (TeamSlotAvailability); staff schedule the real match from the overlap.
+model TournamentTimeSlot {
+  id           Int           @id @default(autoincrement()) @map("id")
+  tournamentId Int           @map("tournament_id")
+  tournament   Cs2Tournament @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+
+  stage    PlayoffStage @map("stage")
+  startsAt DateTime     @map("starts_at")
+
+  availability TeamSlotAvailability[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@unique([tournamentId, stage, startsAt])
+  @@index([tournamentId])
+  @@map("tournament_time_slots")
+}
+
+model TeamSlotAvailability {
+  id     Int                @id @default(autoincrement()) @map("id")
+  slotId Int                @map("slot_id")
+  slot   TournamentTimeSlot @relation(fields: [slotId], references: [id], onDelete: Cascade)
+  teamId Int                @map("team_id")
+  team   Cs2Team            @relation(fields: [teamId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@unique([slotId, teamId])
+  @@index([teamId])
+  @@map("team_slot_availability")
+}
+
+enum ActivityKind {
+  TIKTOK
+  YOUTUBE_SHORT
+  POST
+
+  @@map("activity_kind")
+}
+
+/// One card in the homepage "Latest activity" rail: a TikTok, a YouTube Short, or a social post.
+/// Site news posts join the rail on their own (src/lib/activity/feed.ts) and aren't stored here.
+model ActivityItem {
+  id   Int          @id @default(autoincrement()) @map("id")
+  kind ActivityKind @map("kind")
+
+  /// Link to the original (opens in a new tab; also what the embed is derived from).
+  url          String  @map("url")
+  /// TikTok video id / YouTube id for the in-page player; null for POST.
+  externalId   String? @map("external_id")
+  /// Caption. Prefilled from oEmbed when the link is added, editable.
+  title        String? @map("title")
+  /// Handle or channel name, from oEmbed.
+  author       String? @map("author")
+  thumbnailUrl String? @map("thumbnail_url")
+
+  isPublished Boolean  @default(true) @map("is_published")
+  publishedAt DateTime @default(now()) @map("published_at")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([isPublished, publishedAt])
+  @@map("activity_items")
+}
+
+/// A tournament's playoff pick'em window. Not started while opensAt is null; open from opensAt
+/// until locksAt (the countdown staff set) or until stoppedAt (staff stopped it early).
+model PickemEvent {
+  id           Int           @id @default(autoincrement()) @map("id")
+  tournamentId Int           @unique @map("tournament_id")
+  tournament   Cs2Tournament @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+
+  opensAt   DateTime? @map("opens_at")
+  locksAt   DateTime? @map("locks_at")
+  stoppedAt DateTime? @map("stopped_at")
+
+  picks PickemPick[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("pickem_events")
+}
+
+/// One user's predicted winner for one playoff match. Later-round picks must be a team the same
+/// user advanced out of a feeder match (validated in src/lib/pickem/bracket.ts).
+model PickemPick {
+  id      Int         @id @default(autoincrement()) @map("id")
+  eventId Int         @map("event_id")
+  event   PickemEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  userId  String      @map("user_id") @db.Uuid
+  user    User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  /// Matches id / Cs2Team id — plain columns, like Prediction.
+  matchId      Int @map("match_id")
+  pickedTeamId Int @map("picked_team_id")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@unique([eventId, userId, matchId])
+  @@index([eventId])
+  @@index([userId])
+  @@map("pickem_picks")
 }

@@ -1,4 +1,6 @@
 import { cache } from 'react';
+import { ActivityRail } from '@/components/activity/ActivityRail';
+import { getLatestActivity } from '@/lib/activity/feed';
 import { OnAirPanel, getLiveMatches } from '@/components/OnAirPanel';
 import { RewatchPlayer } from '@/components/home/RewatchPlayer';
 import { resolveRewatch } from '@/components/home/rewatch-config';
@@ -67,6 +69,13 @@ export async function TickerBlock() {
 		return a.status === 'COMPLETED' ? b.matchDate.getTime() - a.matchDate.getTime() : a.matchDate.getTime() - b.matchDate.getTime();
 	});
 	return <MatchTicker matches={ordered.slice(0, 8)} />;
+}
+
+/** The LinkedIn-style "Latest activity" rail (TikToks, Shorts, posts, news). Renders nothing until there's something to show. */
+export async function LatestActivityBlock({ limit = 12 }: { limit?: number }) {
+	const cards = await getLatestActivity(limit);
+	if (cards.length === 0) return null;
+	return <ActivityRail cards={cards} />;
 }
 
 export async function NewsListBlock({ limit = 3 }: { limit?: number }) {

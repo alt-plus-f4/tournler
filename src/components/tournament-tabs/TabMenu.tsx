@@ -15,6 +15,7 @@ const Matches = dynamic(() => import('./Matches'), { loading: tabLoading });
 const Bracket = dynamic(() => import('./Bracket'), { loading: tabLoading });
 const PlayerStats = dynamic(() => import('./PlayerStats'), { loading: tabLoading });
 const PredictionsLeaderboard = dynamic(() => import('./PredictionsLeaderboard'), { loading: tabLoading });
+const Pickem = dynamic(() => import('./Pickem'), { loading: tabLoading });
 import type { Podium, TournamentDetail } from './types';
 
 const TABS = [
@@ -24,6 +25,7 @@ const TABS = [
 	{ value: 'matches', label: 'Matches' },
 	{ value: 'bracket', label: 'Bracket' },
 	{ value: 'stats', label: 'Stats' },
+	{ value: 'pickem', label: 'Pick’em' },
 	{ value: 'predictions', label: 'Predictions' },
 ] as const;
 
@@ -94,6 +96,9 @@ export default function TabMenu({ tournament, podium }: TabMenuProps) {
 			</TabsContent>
 			<TabsContent value='stats' className='mt-0'>
 				<PlayerStats tournament={tournament} />
+			</TabsContent>
+			<TabsContent value='pickem' className='mt-0'>
+				<Pickem slug={tournament.id} />
 			</TabsContent>
 			<TabsContent value='predictions' className='mt-0'>
 				<PredictionsLeaderboard slug={tournament.id} />

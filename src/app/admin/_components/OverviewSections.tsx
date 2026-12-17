@@ -304,7 +304,7 @@ export function TournamentPipeline({ data, canCreate }: { data: OverviewData; ca
 							<li key={t.id} className={rowClass}>
 								<span className='min-w-0 flex-1'>
 									<Link
-										href={`/tournaments/${t.id}`}
+										href={canCreate ? `/admin/tournaments/${t.id}` : `/tournaments/${t.id}`}
 										className='block truncate font-semibold underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
 									>
 										{t.name}

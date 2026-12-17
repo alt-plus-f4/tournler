@@ -51,6 +51,8 @@ export const getTournamentDetail = cachedQuery(
 				game: true,
 				bestOf: true,
 				mapPool: true,
+				registrationOpen: true,
+				timeSlots: { select: { id: true, stage: true, startsAt: true }, orderBy: { startsAt: 'asc' } },
 				organizer: { select: { name: true } },
 				teams: {
 					select: {

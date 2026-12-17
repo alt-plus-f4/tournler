@@ -1,4 +1,5 @@
 import Image from 'next/image';
+import { BrandLogo } from '@/components/shell/BrandLogo';
 import Link from 'next/link';
 import { GameGlyph } from '@/components/games/GameMark';
 import { cn } from '@/lib/utils';
@@ -32,7 +33,7 @@ function Showcase({ variant, stats }: { variant: 'page' | 'modal'; stats?: SignI
 			<div aria-hidden className='absolute inset-0 -z-10 bg-[radial-gradient(ellipse_70%_50%_at_20%_100%,rgba(253,230,138,0.12),transparent_70%)]' />
 
 			<div className={cn('flex h-full flex-col justify-between', page ? 'p-12 xl:p-16' : 'p-8')}>
-				<Image src='/logo.png' alt='Tournler' width={210} height={32} className={cn('h-auto', page ? 'w-[150px]' : 'w-[110px]')} />
+				<BrandLogo size={page ? 24 : 18} />
 
 				<div className='flex flex-col gap-5'>
 					<div className='flex gap-2'>

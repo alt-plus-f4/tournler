@@ -7,6 +7,8 @@ import { userHasPermission } from '@/lib/helpers/permissions';
 import { getOverviewData, type OverviewData } from '@/lib/admin/overview';
 import { connectKey, loadPool } from '@/lib/admin/servers';
 import { cn } from '@/lib/utils';
+import { CompetitionControls } from './_components/CompetitionControls';
+import { ActivityPreview } from './_components/ActivityPreview';
 import { KpiTiles, LiveMatches, NextTournamentAttention, OfflineServersAttention, PanelSkeleton, RecentActivity, ServerFleet, SystemStatus, TournamentPipeline } from './_components/OverviewSections';
 
 // Live counts; never prerender.
@@ -131,6 +133,16 @@ async function OverviewBody({ canServers, canTournaments }: { canServers: boolea
 					<SystemStatus includeServers={canServers} />
 				</Suspense>
 			</div>
+
+			{canTournaments && (
+				<Suspense fallback={<PanelSkeleton className='h-48' />}>
+					<CompetitionControls />
+				</Suspense>
+			)}
+
+			<Suspense fallback={<PanelSkeleton className='h-80' />}>
+				<ActivityPreview />
+			</Suspense>
 
 			<RecentActivity data={data} />
 		</>

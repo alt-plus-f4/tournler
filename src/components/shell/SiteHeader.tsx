@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
+import { BrandLogo } from './BrandLogo';
 import type { Game } from '@prisma/client';
 import { BurgerMenu } from '@/components/BurgerMenu';
 import { GameGlyph } from '@/components/games/GameMark';
@@ -88,10 +88,11 @@ export function SiteHeader({ data }: { data: HeaderData }) {
 
 					<Link
 						href='/'
-						aria-label='Tournler home'
+						aria-label='SU Gaming eLeague home'
 						className={cn('absolute left-1/2 top-1/2 flex -translate-x-1/2 -translate-y-1/2 items-center rounded-sm xl:static xl:mr-6 xl:translate-x-0 xl:translate-y-0', FOCUS)}
 					>
-						<Image src='/logo.png' alt='Tournler' width={210} height={32} priority className='h-auto w-[96px] transition-[filter] hover:brightness-150 sm:w-[140px]' />
+						<BrandLogo size={12} className='transition-[filter] hover:brightness-150 sm:hidden' />
+						<BrandLogo size={19} className='hidden transition-[filter] hover:brightness-150 sm:inline-flex' />
 					</Link>
 
 					<nav aria-label='Main' className='hidden items-stretch xl:flex'>
@@ -155,8 +156,8 @@ export function SiteHeader({ data }: { data: HeaderData }) {
 					)}
 					style={PILL_DOTS}
 				>
-					<Link href='/' aria-label='Tournler home' className={cn('mr-2 flex rounded-sm transition-[filter] hover:brightness-150', FOCUS)}>
-						<Image src='/logo.png' alt='Tournler' width={210} height={32} className='h-auto w-[96px]' />
+					<Link href='/' aria-label='SU Gaming eLeague home' className={cn('mr-2 flex rounded-sm transition-[filter] hover:brightness-150', FOCUS)}>
+						<BrandLogo size={15} />
 					</Link>
 					<span aria-hidden className='mx-2 h-6 w-px bg-white/10' />
 					<nav aria-label='Quick navigation' className='flex items-center gap-1'>

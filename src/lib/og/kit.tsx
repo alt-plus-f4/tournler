@@ -98,7 +98,7 @@ export async function remoteImageDataUri(url: string | null | undefined, maxWidt
 
 let logoDataUri: Promise<string> | null = null;
 
-/** The "TOURNLER" wordmark (public/logo.png — white strokes on transparent), inlined once. */
+/** The SU Gaming wordmark (public/logo.png, rasterized from public/logo.svg — white on transparent), inlined once. */
 export function brandLogoSrc() {
 	if (!logoDataUri) {
 		logoDataUri = readFile(join(process.cwd(), 'public/logo.png')).then((buf) => `data:image/png;base64,${buf.toString('base64')}`);
@@ -111,7 +111,9 @@ export function BrandRow({ logoSrc }: { logoSrc: string }) {
 	return (
 		<div style={{ display: 'flex', alignItems: 'center', position: 'absolute', top: 36, left: 48 }}>
 			{/* eslint-disable-next-line @next/next/no-img-element */}
-			<img src={logoSrc} width={132} height={20} alt='' style={{ objectFit: 'contain' }} />
+			<img src={logoSrc} width={108} height={23} alt='' style={{ objectFit: 'contain' }} />
+			<div style={{ width: 1, height: 23, background: 'rgba(255,255,255,0.25)', marginLeft: 12, marginRight: 12 }} />
+			<div style={{ fontFamily: 'Roboto', fontSize: 14, fontWeight: 900, letterSpacing: '0.18em', color: '#fafafa', textTransform: 'uppercase' }}>eLeague</div>
 		</div>
 	);
 }
