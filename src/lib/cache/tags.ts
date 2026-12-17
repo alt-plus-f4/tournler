@@ -56,6 +56,11 @@ export const MODEL_TAGS: Record<string, readonly CacheTag[]> = {
 	ForumVote: [T.forum],
 	HomepageSettings: [T.homepage],
 	SiteSettings: [T.site, T.users],
+	TournamentTimeSlot: [T.tournaments],
+	TeamSlotAvailability: [T.tournaments],
+	ActivityItem: [T.homepage],
+	PickemEvent: [T.tournaments],
+	PickemPick: [T.tournaments],
 };
 
 function flush(tags: Iterable<string>) {

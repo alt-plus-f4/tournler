@@ -1,15 +1,14 @@
 import { Suspense } from 'react';
 import Link from 'next/link';
 import { FeaturedTournamentCard } from '@/components/FeaturedTournamentCard';
-import { FeaturedNewsPostCard } from '@/components/FeaturedNewsPostCard';
 import { RewatchPlayer } from '@/components/home/RewatchPlayer';
 import { UpNext, getUpNext } from '@/components/home/UpNext';
 import { resolveRewatch } from '@/components/home/rewatch-config';
 import { UpcomingTournament } from '@/components/UpcomingTournament';
 import { ForumHomeBlock } from '@/components/forum/ForumHomeBlock';
 import { FeaturedSkeleton, ForumBlockSkeleton, UpcomingSkeleton, UpNextSkeleton } from '../home-skeletons';
-import { UPCOMING_COUNT, getCuratedFeaturedTournaments, getFallbackFeaturedTournaments, getFeaturedNews, getHomepageSettings, getRecentForumThreads, getUpcomingTournaments } from '@/lib/home/data';
-import { Hero, getLive } from './blocks';
+import { UPCOMING_COUNT, getCuratedFeaturedTournaments, getFallbackFeaturedTournaments, getHomepageSettings, getRecentForumThreads, getUpcomingTournaments } from '@/lib/home/data';
+import { Hero, LatestActivityBlock, getLive } from './blocks';
 
 const FALLBACK_BANNER = '/info-image.png';
 
@@ -35,10 +34,7 @@ async function FeaturedSections() {
 	const layoutClass = featuredLayout === 'CAROUSEL' ? 'flex gap-5 overflow-x-auto snap-x snap-mandatory pb-2' : 'grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5';
 	const itemClass = featuredLayout === 'CAROUSEL' ? 'min-w-[280px] max-w-[320px] snap-start shrink-0' : '';
 
-	const [curatedFeatured, featuredNews] = await Promise.all([
-		featuredSource !== 'NEWS' ? getCuratedFeaturedTournaments() : Promise.resolve([]),
-		featuredSource !== 'TOURNAMENTS' ? getFeaturedNews() : Promise.resolve([]),
-	]);
+	const curatedFeatured = featuredSource !== 'NEWS' ? await getCuratedFeaturedTournaments() : [];
 
 	// Nothing curated yet — fall back to the original prize-pool heuristic so the
 	// section isn't empty the moment this feature ships with no admin curation done.
@@ -77,32 +73,7 @@ async function FeaturedSections() {
 				</section>
 			)}
 
-			{featuredSource !== 'TOURNAMENTS' && (
-				<section>
-					<div className='flex items-center justify-between mb-8'>
-						<h2 className='text-2xl font-bold tracking-tight'>Featured News</h2>
-					</div>
-					{featuredNews.length > 0 ? (
-						<div className={layoutClass}>
-							{featuredNews.map((post) => (
-								<div key={post.id} className={itemClass}>
-									<FeaturedNewsPostCard
-										id={post.id}
-										hasContent={post.content != null}
-										title={post.title}
-										blurb={post.blurb}
-										imageUrl={post.imageUrl}
-										link={post.link}
-										publishedAt={post.publishedAt.toISOString()}
-									/>
-								</div>
-							))}
-						</div>
-					) : (
-						<p className='text-muted-foreground'>No news yet — check back soon.</p>
-					)}
-				</section>
-			)}
+			{featuredSource !== 'TOURNAMENTS' && <LatestActivityBlock />}
 		</>
 	);
 }

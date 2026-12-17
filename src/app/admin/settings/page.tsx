@@ -58,8 +58,15 @@ export default async function AdminSettingsPage() {
 
 	return (
 		<AdminPage>
-			<AdminHeader title='Settings' subtitle='Site-wide appearance, where badges show up, and which integrations this environment has configured.' />
+			<AdminHeader title='Settings' subtitle='Launch controls, site-wide appearance, where badges show up, and which integrations this environment has configured.' />
 			<SettingsClient
+				launch={{
+					siteOpen: site?.siteOpen ?? true,
+					launchAt: site?.launchAt?.toISOString() ?? null,
+					loginsEnabled: site?.loginsEnabled ?? true,
+					userRegistrationEnabled: site?.userRegistrationEnabled ?? true,
+					teamRegistrationEnabled: site?.teamRegistrationEnabled ?? true,
+				}}
 				general={general}
 				appearance={{ defaultTheme: themeIdFromEnum(site?.defaultTheme) ?? DEFAULT_THEME, pageLayout: parseHomepageLayout(homepage?.pageLayout) }}
 				badges={badges.map(({ _count, ...b }) => ({ ...b, holders: _count.awards }))}

@@ -50,8 +50,14 @@ const UserAuthForm: FC<UserAuthFormProps> = ({ className, ...props }) => {
 			const result = await signIn('email', { email: address, callbackUrl: callbackUrlFor(pathname), redirect: false });
 			if (result?.error) throw new Error(result.error);
 			setSentTo(address);
-		} catch {
-			toast({ title: 'We couldn’t send the link', description: 'Check the address and try again.', variant: 'destructive' });
+		} catch (error) {
+			// AccessDenied = the launch switches refused this address (src/lib/auth.ts signIn callback).
+			const denied = error instanceof Error && error.message === 'AccessDenied';
+			toast({
+				title: denied ? 'Sign-in isn’t open right now' : 'We couldn’t send the link',
+				description: denied ? 'Logins or new sign-ups are switched off for now.' : 'Check the address and try again.',
+				variant: 'destructive',
+			});
 		} finally {
 			setPending(null);
 		}

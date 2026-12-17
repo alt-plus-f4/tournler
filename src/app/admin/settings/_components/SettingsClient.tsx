@@ -26,7 +26,17 @@ export interface SettingsBadge extends BadgePlacementFlags {
 	holders: number;
 }
 
+export interface LaunchSettingsView {
+	siteOpen: boolean;
+	/** ISO string, or null for no countdown. */
+	launchAt: string | null;
+	loginsEnabled: boolean;
+	userRegistrationEnabled: boolean;
+	teamRegistrationEnabled: boolean;
+}
+
 interface SettingsClientProps {
+	launch: LaunchSettingsView;
 	general: { environment: string; siteUrl: string | null; signIn: { label: string; enabled: boolean }[] };
 	appearance: { defaultTheme: ThemeId; pageLayout: HomepageLayout };
 	badges: SettingsBadge[];
@@ -37,6 +47,7 @@ interface SettingsClientProps {
 }
 
 const SECTIONS = [
+	{ id: 'launch', label: 'Launch' },
 	{ id: 'general', label: 'General' },
 	{ id: 'appearance', label: 'Appearance' },
 	{ id: 'badges', label: 'Badges' },
@@ -93,6 +104,150 @@ function Toggle({ checked, onChange, label, disabled }: { checked: boolean; onCh
 			</span>
 			{label}
 		</button>
+	);
+}
+
+/** ISO → the value a datetime-local input wants, in the browser's own time zone. */
+function toLocalInput(iso: string | null) {
+	if (!iso) return '';
+	const d = new Date(iso);
+	const pad = (n: number) => String(n).padStart(2, '0');
+	return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+const LAUNCH_SWITCHES = [
+	{
+		key: 'loginsEnabled',
+		title: 'Logins',
+		description: 'Players with an account can sign in. Staff can always sign in.',
+		on: 'Players can sign in',
+		off: 'Sign-ins paused',
+	},
+	{
+		key: 'userRegistrationEnabled',
+		title: 'Player registration',
+		description: 'New accounts are created on a first Discord or email sign-in. Off: only existing accounts can sign in.',
+		on: 'New players can sign up',
+		off: 'Sign-ups closed',
+	},
+	{
+		key: 'teamRegistrationEnabled',
+		title: 'Team registration',
+		description: 'Players can create teams and sign them up for tournaments (each tournament still has its own registration switch).',
+		on: 'Teams can register',
+		off: 'Team registration closed',
+	},
+] as const;
+
+/** Launch controls: coming-soon switch, countdown, logins and registrations (src/lib/launch.ts). */
+function LaunchSection({ initial, canEdit, readOnly }: { initial: LaunchSettingsView; canEdit: boolean; readOnly: ReactNode }) {
+	const router = useRouter();
+	const { toast } = useToast();
+	const [launch, setLaunch] = useState(initial);
+	const [launchInput, setLaunchInput] = useState(toLocalInput(initial.launchAt));
+	const [saving, setSaving] = useState<string | null>(null);
+
+	const save = async (key: string, body: Partial<LaunchSettingsView>, success: string) => {
+		const previous = launch;
+		setLaunch((l) => ({ ...l, ...body }));
+		setSaving(key);
+		try {
+			await patch('/api/admin/site-settings', body);
+			toast({ title: success });
+			router.refresh();
+		} catch (error) {
+			setLaunch(previous);
+			toast({ variant: 'destructive', title: 'Not saved', description: error instanceof Error ? error.message : undefined });
+		} finally {
+			setSaving(null);
+		}
+	};
+
+	const setSiteOpen = (next: boolean) => {
+		const question = next ? 'Open the website to everyone? The coming-soon screen goes away for all visitors.' : 'Close the website? Everyone except staff will see the coming-soon screen.';
+		if (!window.confirm(question)) return;
+		void save('siteOpen', { siteOpen: next }, next ? 'Website is open' : 'Website closed: coming-soon screen is on');
+	};
+
+	const saveLaunchDate = () => {
+		if (!launchInput) return;
+		const at = new Date(launchInput);
+		if (Number.isNaN(at.getTime())) return;
+		void save('launchAt', { launchAt: at.toISOString() }, 'Countdown updated');
+	};
+
+	const clearLaunchDate = () => {
+		setLaunchInput('');
+		void save('launchAt', { launchAt: null }, 'Countdown removed');
+	};
+
+	const dateChanged = launchInput !== toLocalInput(launch.launchAt);
+	const busy = (key: string) => !canEdit || saving === key;
+
+	return (
+		<Section
+			id='launch'
+			title='Launch'
+			aside={
+				canEdit ? (
+					<Link href='/coming-soon' target='_blank' className='inline-flex items-center gap-1 text-[13px] text-white hover:underline hover:underline-offset-4'>
+						Preview coming-soon page <ExternalLink className='h-3 w-3' aria-hidden />
+					</Link>
+				) : (
+					readOnly
+				)
+			}
+		>
+			<Row title='Website' description='Closed: every public page shows the coming-soon screen, without the navbar. Staff still see the full site, and Admin and sign-in keep working.'>
+				<div className='flex flex-wrap items-center gap-3'>
+					<Toggle checked={launch.siteOpen} onChange={setSiteOpen} label={launch.siteOpen ? 'Open to everyone' : 'Closed (coming soon)'} disabled={busy('siteOpen')} />
+					<StatusPill tone={launch.siteOpen ? 'ready' : 'hold'}>{launch.siteOpen ? 'Live' : 'Coming soon'}</StatusPill>
+				</div>
+			</Row>
+			<Row title='Countdown' description='Launch time shown on the coming-soon screen, in your time zone. Clear it to hide the countdown.'>
+				<div className='flex flex-wrap items-center gap-2'>
+					<label htmlFor='launch-at' className='sr-only'>
+						Launch time
+					</label>
+					<input
+						id='launch-at'
+						type='datetime-local'
+						value={launchInput}
+						onChange={(e) => setLaunchInput(e.target.value)}
+						disabled={busy('launchAt')}
+						className='h-9 rounded-md border border-border bg-background px-3 font-mono text-sm text-white [color-scheme:dark] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50'
+					/>
+					<button
+						type='button'
+						onClick={saveLaunchDate}
+						disabled={busy('launchAt') || !launchInput || !dateChanged}
+						className='h-9 rounded-md bg-white px-4 text-sm font-semibold text-black transition-colors hover:bg-neutral-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40'
+					>
+						{saving === 'launchAt' ? 'Saving…' : 'Save'}
+					</button>
+					{launch.launchAt && (
+						<button
+							type='button'
+							onClick={clearLaunchDate}
+							disabled={busy('launchAt')}
+							className='h-9 rounded-md border border-border px-4 text-sm text-muted-foreground transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40'
+						>
+							Clear
+						</button>
+					)}
+				</div>
+			</Row>
+			{LAUNCH_SWITCHES.map((sw) => (
+				<Row key={sw.key} title={sw.title} description={sw.description}>
+					<Toggle
+						checked={launch[sw.key]}
+						onChange={(next) => void save(sw.key, { [sw.key]: next }, next ? `${sw.title}: on` : `${sw.title}: off`)}
+						label={launch[sw.key] ? sw.on : sw.off}
+						disabled={busy(sw.key)}
+					/>
+				</Row>
+			))}
+		</Section>
 	);
 }
 
@@ -155,7 +310,7 @@ function PlacementPreviews({ badges }: { badges: SettingsBadge[] }) {
 	);
 }
 
-export function SettingsClient({ general, appearance, badges: initialBadges, playerBadgeChoice, integrations, can }: SettingsClientProps) {
+export function SettingsClient({ launch, general, appearance, badges: initialBadges, playerBadgeChoice, integrations, can }: SettingsClientProps) {
 	const router = useRouter();
 	const { toast } = useToast();
 	const [defaultTheme, setDefaultTheme] = useState<ThemeId>(appearance.defaultTheme);
@@ -244,6 +399,8 @@ export function SettingsClient({ general, appearance, badges: initialBadges, pla
 					</a>
 				))}
 			</nav>
+
+			<LaunchSection initial={launch} canEdit={can.content} readOnly={readOnly} />
 
 			<Section id='general' title='General' aside='Read from the server environment'>
 				<Row title='Environment' description='Where this deployment runs.'>

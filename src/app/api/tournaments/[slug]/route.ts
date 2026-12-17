@@ -105,6 +105,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ sl
 			'featuredOrder',
 			'game',
 			'predictionsEnabled',
+			'registrationOpen',
 		];
 
 		const dataToUpdate: Record<string, any> = {};
@@ -128,6 +129,10 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ sl
 			if (dataToUpdate.game !== existingTournament.game && (teams > 0 || matches > 0)) {
 				return NextResponse.json({ error: 'The game can’t change once teams have registered. Remove every team first.' }, { status: 409 });
 			}
+		}
+
+		if (dataToUpdate.registrationOpen !== undefined && typeof dataToUpdate.registrationOpen !== 'boolean') {
+			return NextResponse.json({ error: 'registrationOpen must be a boolean' }, { status: 400 });
 		}
 
 		if (dataToUpdate.predictionsEnabled !== undefined && typeof dataToUpdate.predictionsEnabled !== 'boolean') {

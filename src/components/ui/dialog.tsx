@@ -26,14 +26,16 @@ DialogOverlay.displayName = DialogPrimitive.Overlay.displayName;
 type DialogContentProps = React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> & {
 	/** Opt in to the redesigned panel: blurred scrim, card surface. */
 	panel?: boolean;
+	/** Extra classes for the scrim behind the content. */
+	overlayClassName?: string;
 };
 
-const DialogContent = React.forwardRef<React.ElementRef<typeof DialogPrimitive.Content>, DialogContentProps>(({ className, children, panel = false, ...props }, ref) => {
+const DialogContent = React.forwardRef<React.ElementRef<typeof DialogPrimitive.Content>, DialogContentProps>(({ className, children, panel = false, overlayClassName, ...props }, ref) => {
 	const hasDescription = React.Children.toArray(children).some((child) => React.isValidElement(child) && child.type === DialogDescription);
 
 	return (
 		<DialogPortal>
-			<DialogOverlay className={panel ? 'bg-black/75 backdrop-blur-sm' : undefined} />
+			<DialogOverlay className={cn(panel && 'bg-black/75 backdrop-blur-sm', overlayClassName)} />
 			<DialogPrimitive.Content
 				ref={ref}
 				suppressHydrationWarning

@@ -409,8 +409,8 @@ export default function FeaturedClient() {
 							</SelectTrigger>
 							<SelectContent>
 								<SelectItem value='TOURNAMENTS'>Tournaments</SelectItem>
-								<SelectItem value='NEWS'>News</SelectItem>
-								<SelectItem value='MIXED'>Both</SelectItem>
+								<SelectItem value='NEWS'>Latest activity</SelectItem>
+								<SelectItem value='MIXED'>Tournaments + latest activity</SelectItem>
 							</SelectContent>
 						</Select>
 					</div>

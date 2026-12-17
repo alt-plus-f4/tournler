@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { ArrowRight, ClipboardList, LogIn, ShieldCheck, Trophy, Users } from 'lucide-react';
 import { buttonVariants } from '@/components/ui/button-variants';
 import { cn } from '@/lib/utils';
-import { OpenTournamentsBlock, RankingBlock, TickerBlock } from './blocks';
+import { LatestActivityBlock, OpenTournamentsBlock, RankingBlock, TickerBlock } from './blocks';
 import { Eyebrow, SectionHead } from './parts';
 import { RankingSkeleton, TickerSkeleton } from './skeletons';
 
@@ -95,9 +95,15 @@ export function DoorsHome() {
 				</Suspense>
 			</div>
 
+			<div className='mt-10'>
+				<Suspense fallback={null}>
+					<LatestActivityBlock />
+				</Suspense>
+			</div>
+
 			<div className='mt-6 grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_380px]'>
 				<section aria-labelledby='doors-open' className='min-w-0'>
-					<SectionHead id='doors-open' title='Open for registration' href='/tournaments' />
+					<SectionHead id='doors-open' title='Upcoming tournaments' href='/tournaments' />
 					<Suspense fallback={<OpenSkeleton />}>
 						<OpenTournamentsBlock />
 					</Suspense>

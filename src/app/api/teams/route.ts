@@ -4,6 +4,8 @@ import { Prisma, type Game } from '@prisma/client';
 import { db } from '@/lib/db';
 import { parseGameParam } from '@/lib/games';
 import { createTeam, isGame, MembershipError } from '@/lib/teams/membership';
+import { readLaunchSettings } from '@/lib/launch';
+import { isAdminRole } from '@/lib/helpers/permission-map';
 
 export async function GET(req: NextRequest) {
 	const { searchParams } = new URL(req.url);
@@ -50,6 +52,11 @@ export async function GET(req: NextRequest) {
 export async function POST(request: Request) {
 	const session = await getAuthSession();
 	if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+
+	// Site-wide switch (Admin → Settings → Launch). Staff can still set teams up before it opens.
+	if (!isAdminRole(session.user.role) && !(await readLaunchSettings()).teamRegistrationEnabled) {
+		return NextResponse.json({ error: 'Team registration is closed right now', code: 'TEAM_REGISTRATION_CLOSED' }, { status: 403 });
+	}
 
 	const body = await request.json().catch(() => null);
 	const teamName = typeof body?.teamName === 'string' ? body.teamName.trim() : '';

@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { isAdminRole } from '@/lib/helpers/permission-map';
 import { checkRateLimit } from '@/lib/rate-limit';
+import { isSiteOpen } from '@/lib/launch';
 
 // Route-level auth runs here once, before any rendering, instead of in layouts. It only decides
 // "signed in?" and "staff?" from the JWT; it is a fast first gate, not the authorization layer:
@@ -54,6 +55,15 @@ function clientIp(request: NextRequest): string {
 	return request.headers.get('x-real-ip') ?? 'unknown';
 }
 
+/** Pages that need a signed-in user (and /admin a staff role). */
+const SIGNED_IN_ONLY = /^\/(admin(\/|$)|forum\/new$|news\/new$|news\/[^/]+\/edit$)/;
+
+/**
+ * Reachable while the site is closed (Admin → Settings → Launch, src/lib/launch.ts): staff need
+ * sign-in and admin, the coming-soon screen links the legal pages, and /coming-soon is the screen.
+ */
+const OPEN_WHILE_CLOSED = /^\/(admin|sign-in|sign-up|coming-soon|terms|privacy)(\/|$)/;
+
 export default async function proxy(request: NextRequest) {
 	const { pathname } = request.nextUrl;
 
@@ -71,6 +81,15 @@ export default async function proxy(request: NextRequest) {
 	}
 
 	const token = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET });
+	const isStaff = Boolean(token && isAdminRole(token.role as Parameters<typeof isAdminRole>[0]));
+
+	// Coming-soon gate. A rewrite, not a redirect: the visitor keeps the URL they asked for, so the
+	// same link just works once the site opens. Staff see the real site to prepare it.
+	if (!isStaff) {
+		const open = await isSiteOpen();
+		if (!open && !OPEN_WHILE_CLOSED.test(pathname)) return NextResponse.rewrite(new URL('/coming-soon', request.url));
+		if (open && pathname === '/coming-soon') return NextResponse.redirect(new URL('/', request.url));
+	}
 
 	// Sign-up is retired: sign-in and sign-up run the same Discord OAuth flow, so there's nothing
 	// distinct to show. Send any old link or bookmark to /sign-in, preserving callbackUrl and the like.
@@ -85,6 +104,8 @@ export default async function proxy(request: NextRequest) {
 		return token ? NextResponse.redirect(new URL('/', request.url)) : NextResponse.next();
 	}
 
+	if (!SIGNED_IN_ONLY.test(pathname)) return NextResponse.next();
+
 	if (!token) {
 		const signInUrl = new URL('/sign-in', request.url);
 		signInUrl.searchParams.set('callbackUrl', request.url);
@@ -93,14 +114,15 @@ export default async function proxy(request: NextRequest) {
 
 	// /admin is staff-only. The role on the token is refreshed from the DB by the jwt callback;
 	// each admin page still checks its specific permission.
-	if (pathname.startsWith('/admin') && !isAdminRole(token.role as Parameters<typeof isAdminRole>[0])) {
+	if (pathname.startsWith('/admin') && !isStaff) {
 		return NextResponse.redirect(new URL('/', request.url));
 	}
 
 	return NextResponse.next();
 }
 
-// Every matched non-API path needs a signed-in user (except the sign-in/up pages, which need the
-// opposite); /admin additionally needs a staff role. `/api/:path*` is matched too, but only for the
-// rate-limit gate above — it never reaches (or needs) the auth checks below.
-export const config = { matcher: ['/admin/:path*', '/forum/new', '/news/new', '/news/:id/edit', '/sign-in', '/sign-up', '/api/:path*'] };
+// Every page goes through here so the coming-soon gate can cover the whole site; only the
+// SIGNED_IN_ONLY pages need a session, and /admin a staff role. `/api/:path*` gets only the
+// rate-limit gate above. Next's own assets and files with an extension (images, robots.txt,
+// sitemap.xml) skip the proxy entirely.
+export const config = { matcher: ['/((?!_next/|.*\\.[a-zA-Z0-9]+$).*)'] };

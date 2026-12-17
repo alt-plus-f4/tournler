@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { ChevronLeft } from 'lucide-react';
 import SignIn from '@/components/SignIn';
 import { loadSignInStats } from '@/lib/sign-in-stats';
+import { getSiteSettings } from '@/lib/site-settings';
 
 export const metadata: Metadata = {
 	title: 'Sign in',
@@ -11,7 +12,7 @@ export const metadata: Metadata = {
 // Signed-in visitors are redirected away in src/proxy.ts. The counts come from a tagged data-cache
 // entry and no request data is read, so this page still renders statically.
 export default async function Page() {
-	const stats = await loadSignInStats();
+	const [stats, { loginsEnabled, userRegistrationEnabled }] = await Promise.all([loadSignInStats(), getSiteSettings()]);
 	return (
 		<div className='relative'>
 			<Link
@@ -21,7 +22,7 @@ export default async function Page() {
 				<ChevronLeft aria-hidden className='mr-1 h-4 w-4' />
 				Home
 			</Link>
-			<SignIn stats={stats} />
+			<SignIn stats={stats} access={{ loginsEnabled, userRegistrationEnabled }} />
 		</div>
 	);
 }

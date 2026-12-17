@@ -69,3 +69,18 @@ export const segmentedButton = (active: boolean) =>
 export function AdminEmpty({ children, className }: { children: ReactNode; className?: string }) {
 	return <div className={cn('rounded-lg border border-dashed border-border px-4 py-12 text-center text-sm text-muted-foreground', className)}>{children}</div>;
 }
+
+/** Titled console panel (the dashboard's Panel look): uppercase black title bar, hairline rule, content. */
+export function OpsPanel({ id, title, aside, children, className }: { id: string; title: ReactNode; aside?: ReactNode; children: ReactNode; className?: string }) {
+	return (
+		<section aria-labelledby={id} className={cn('overflow-hidden rounded-xl border border-border bg-card', className)}>
+			<div className='flex min-h-[50px] flex-wrap items-center justify-between gap-3 border-b border-border px-[18px] py-3'>
+				<h2 id={id} className='flex items-center gap-2 text-[13px] font-black uppercase tracking-[0.1em]'>
+					{title}
+				</h2>
+				{aside}
+			</div>
+			{children}
+		</section>
+	);
+}
