@@ -19,14 +19,17 @@ import { isSiteOpen } from '@/lib/launch';
  * See src/lib/rate-limit.ts for why this is per-instance, not a distributed guarantee.
  */
 const API_RATE_LIMITS: { pattern: RegExp; limit: number; windowMs: number; label: string }[] = [
-	// MatchZy fires round_end every round of every live match — generous, but bounded, so a
-	// misbehaving/malicious game server can't flood this without limit (see doc item #6).
-	{ pattern: /^\/api\/matches\/game-state(\/matchzy)?\/?$/, limit: 120, windowMs: 10_000, label: 'game-state' },
+	// MatchZy posts every kill, hit and grenade, and all servers on a host share its IP. A limit that
+	// bites loses map results, so this is only a ceiling for a runaway server; the token check in the
+	// route is what keeps strangers out.
+	{ pattern: /^\/api\/matches\/game-state(\/matchzy)?\/?$/, limit: 1500, windowMs: 10_000, label: 'game-state' },
 	// Runs transactional bracket generation for every due tournament; only ever needs to run every
 	// few minutes (the cron interval) or a handful of times by an admin.
 	{ pattern: /^\/api\/tournaments\/check-start\/?$/, limit: 10, windowMs: 60_000, label: 'check-start' },
 	// Sign-in/callback/Steam OpenID endpoints: classic credential-stuffing/spam surface.
 	{ pattern: /^\/api\/auth\//, limit: 30, windowMs: 60_000, label: 'auth' },
+	// vMix polls each data source on its own timer, and a production runs several from one IP.
+	{ pattern: /^\/api\/vmix\//, limit: 600, windowMs: 60_000, label: 'vmix' },
 	// Fallback for every other API route (forum posting, team invites, etc.) — generous enough not
 	// to bother normal usage, present so nothing is completely unbounded.
 	{ pattern: /^\/api\//, limit: 180, windowMs: 60_000, label: 'api-default' },

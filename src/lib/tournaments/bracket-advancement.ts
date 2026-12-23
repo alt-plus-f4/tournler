@@ -399,6 +399,7 @@ export async function restartMatch(matchId: number): Promise<MatchActionResult> 
 		});
 
 		await tx.playerMatchStat.deleteMany({ where: { matchId } });
+		await tx.playerMapStat.deleteMany({ where: { matchId } });
 
 		return tx.matches.update({
 			where: { id: matchId },

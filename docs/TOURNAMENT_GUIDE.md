@@ -450,8 +450,6 @@ triggers are safe — but there's no reason to run both when one is enough.
 
 1. **WebSocket Live Updates**: Real-time score updates without polling
 2. **Automatic Maps**: Server selects maps based on tournament rules
-3. **Demo Storage**: Save match demos on game server
-4. **Anti-Cheat Integration**: Connect to VAC or BattlEye APIs
-5. **Spectator Mode**: Broadcast matches to spectators
-6. **Prediction System**: Allow predictions on match outcomes
-7. **Stats Tracking**: Player stats across tournament
+3. **Anti-Cheat Integration**: Connect to VAC or BattlEye APIs
+4. **Spectator Mode**: Broadcast matches to spectators
+5. **Prediction System**: Allow predictions on match outcomes

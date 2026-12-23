@@ -62,7 +62,7 @@ function usePillMode() {
 }
 
 /**
- * Nav F. Desktop: a bar at the top of the page (game tabs, News/Forum,
+ * Nav F. Desktop: a bar at the top of the page (game tabs, Pick’em/News/Forum,
  * search, account); once scrolled it gives way to a centered floating pill with the same links.
  * Below xl: one compact sticky bar with the burger menu, logo, search and account.
  * Only one account area is mounted at a time, so the notification bell never subscribes twice.

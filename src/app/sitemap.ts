@@ -32,6 +32,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 		{ url: `${base}/lol`, changeFrequency: 'hourly', priority: 0.9 },
 		{ url: `${base}/tournaments`, changeFrequency: 'hourly', priority: 0.9 },
 		{ url: `${base}/matches`, changeFrequency: 'hourly', priority: 0.8 },
+		{ url: `${base}/pickem`, changeFrequency: 'hourly', priority: 0.7 },
 		{ url: `${base}/teams`, changeFrequency: 'daily', priority: 0.7 },
 		{ url: `${base}/news`, changeFrequency: 'daily', priority: 0.7 },
 		{ url: `${base}/forum`, changeFrequency: 'hourly', priority: 0.6 },

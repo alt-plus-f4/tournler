@@ -89,6 +89,8 @@ export interface PlayerStatRow {
 	kills: number;
 	deaths: number;
 	assists: number;
+	/** Null when the stats didn't come from MatchZy. */
+	advanced: { adr: number; hsPercent: number; kastPercent: number; rating: number } | null;
 	user: { id: string; name: string | null; image: string | null };
 }
 

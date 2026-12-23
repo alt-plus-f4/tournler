@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { safeEqual } from '@/lib/helpers/safe-equal';
 import { buildMatchConfig } from '@/lib/cs2/match-config';
+import { demoUploadCvars } from '@/lib/cs2/demo-upload';
 
 /**
  * GET /api/matches/[matchId]/game-server/match-config
@@ -24,7 +25,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ matc
 		const bots = new URL(request.url).searchParams.get('bots') === '1';
 
 		const config = await buildMatchConfig(id, { bots });
-		return NextResponse.json(config);
+		return NextResponse.json({ ...config, cvars: { ...config.cvars, ...(await demoUploadCvars(id)) } });
 	} catch (error) {
 		console.error('Error building match config:', error);
 		return NextResponse.json({ error: error instanceof Error ? error.message : 'Internal server error' }, { status: 500 });

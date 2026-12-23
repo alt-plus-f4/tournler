@@ -96,7 +96,6 @@ export async function buildMatchConfig(matchId: number, options: BuildMatchConfi
 			bot_quota_mode: options.bots ? 'fill' : 'normal',
 			...(appBaseUrl
 				? {
-						matchzy_demo_upload_url: `${appBaseUrl}/api/matches/${match.id}/demo`,
 						matchzy_remote_log_url: `${appBaseUrl}/api/matches/game-state/matchzy`,
 					}
 				: {}),

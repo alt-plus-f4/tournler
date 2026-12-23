@@ -209,6 +209,13 @@ in production.
   fetch failure, then use "Re-sync match config".
 - **Score never updates in the app**: MatchZy's remote-log webhook may not be firing (see §6
   step 5) — use the manual sync endpoint as a stopgap and enter the score by hand.
+- **No demo on a finished map**: demos go from the game server straight to Vercel Blob, about 15
+  seconds after the map ends plus the upload time (`src/lib/cs2/demo-upload.ts`). In
+  `docker logs <container>`, `[Demo]` lines say whether it was recorded (needs `TV_ENABLE=1`) and
+  `[UploadFileAsync` lines whether the upload worked. The file stays on the server in
+  `csgo/MatchZy/` either way. The upload link is made when the match loads and lasts 24 hours. If
+  the app log says it could not presign, check `BLOB_READ_WRITE_TOKEN`: demos then go through the
+  app, which Vercel refuses above 4.5 MB.
 - **"All N CS2 server(s) in the pool are currently in use"**: expected once every server is
   claimed by a live/paused match — finish or manually complete one before starting the next, or
   add another server to the pool (§2).

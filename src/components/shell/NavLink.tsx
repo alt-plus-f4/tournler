@@ -7,7 +7,7 @@ import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
 /**
- * A primary-nav link (News/Forum) that highlights itself while its route is active — desktop
+ * A primary-nav link (Pick’em/News/Forum) that highlights itself while its route is active — desktop
  * counterpart to the inline isActive check BurgerMenuPanel already does for the mobile menu, and
  * the plain-page sibling of HubNavLink (which handles the game-hub entries, active on a different
  * signal — the current hub game — since their href is always one of the same three hub routes).

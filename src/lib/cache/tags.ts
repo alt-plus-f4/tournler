@@ -37,6 +37,7 @@ export const MODEL_TAGS: Record<string, readonly CacheTag[]> = {
 	MatchParticipant: [T.matches],
 	MatchDraftPick: [T.matches],
 	PlayerMatchStat: [T.matches, T.tournaments, T.users],
+	PlayerMapStat: [T.matches, T.tournaments, T.users],
 	GameServer: [T.matches],
 	Cs2Team: [T.teams, T.tournaments, T.matches],
 	Cs2TeamInvitation: [T.teams],

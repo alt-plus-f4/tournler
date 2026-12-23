@@ -94,6 +94,7 @@ export async function exportUserData(userId: string) {
 			matchParticipations: { select: { matchId: true, side: true, isCaptain: true, joinedAt: true } },
 			draftPicks: { select: { matchId: true, captainSide: true, order: true } },
 			playerMatchStats: { select: { matchId: true, teamId: true, side: true, kills: true, deaths: true, assists: true } },
+			playerMapStats: { select: { matchId: true, mapOrder: true, steamId: true, name: true, stats: true } },
 			badges: { select: { awardedAt: true, badge: { select: { name: true } } } },
 			newsPosts: { select: { id: true, title: true, createdAt: true } },
 		},
