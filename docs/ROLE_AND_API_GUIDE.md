@@ -78,6 +78,11 @@ Permissions are centralized in `src/lib/helpers/permissions.ts`.
   - Public. Top 50 prediction leaderboard (`correct`, `total`, `points`) for the tournament.
 - PATCH `/api/tournaments/[slug]` also accepts `predictionsEnabled` (boolean), same auth as other tournament fields.
 
+### vMix feeds
+
+- GET `/api/vmix/[tournament]/{info,teams,players,bracket,games,stats}`, `/api/vmix/[tournament]/bracket-image` and `/api/vmix/images/[kind]/[id]`
+  - Public, read-only. See `docs/VMIX_GUIDE.md`.
+
 ### News comments
 
 - GET `/api/news/[id]/comments`

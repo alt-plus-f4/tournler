@@ -1,5 +1,6 @@
 import { MatchSlot } from '@prisma/client';
 import { db } from '@/lib/db';
+import { advancedStats, type AdvancedStats } from './map-stats';
 
 export interface PlayerStatInput {
 	userId: string;
@@ -39,6 +40,8 @@ export interface PlayerStatSummary {
 	assists: number;
 	matchesPlayed: number;
 	kd: number;
+	/** Null when no MatchZy stats exist (results entered by hand). */
+	advanced: AdvancedStats | null;
 }
 
 function summarize(
@@ -65,6 +68,7 @@ function summarize(
 				assists: row.assists,
 				matchesPlayed: 1,
 				kd: 0,
+				advanced: null,
 			});
 		}
 	}
@@ -76,11 +80,18 @@ function summarize(
 
 /** Per-tournament leaderboard, aggregated across every completed match. */
 export async function computeTournamentPlayerStats(tournamentId: number): Promise<PlayerStatSummary[]> {
-	const rows = await db.playerMatchStat.findMany({
-		where: { match: { tournamentId } },
-		include: { user: { select: { name: true, image: true } }, team: { select: { id: true, name: true } } },
-	});
-	return summarize(rows);
+	const [rows, mapRows] = await Promise.all([
+		db.playerMatchStat.findMany({
+			where: { match: { tournamentId } },
+			include: { user: { select: { name: true, image: true } }, team: { select: { id: true, name: true } } },
+		}),
+		db.playerMapStat.findMany({
+			where: { match: { tournamentId }, userId: { not: null } },
+			select: { userId: true, kills: true, headshotKills: true, damage: true, roundsPlayed: true, kastRounds: true, rating: true },
+		}),
+	]);
+	const byUser = Map.groupBy(mapRows, (r) => r.userId);
+	return summarize(rows).map((s) => ({ ...s, advanced: advancedStats(byUser.get(s.userId) ?? []) }));
 }
 
 export interface PlayerCareerStats {

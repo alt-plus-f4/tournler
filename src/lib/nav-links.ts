@@ -15,6 +15,7 @@ export const HUB_HOME: Record<Game, string> = { CS2: '/cs2', LOL: '/lol' };
 // Single source for the rest of the primary navigation, shared by the desktop header and the
 // mobile BurgerMenu so the two can't drift apart (they previously differed in language and items).
 export const NAV_LINKS = [
+	{ href: '/pickem', label: 'Pick’em' },
 	{ href: '/news', label: 'News' },
 	{ href: '/forum', label: 'Forum' },
 ] as const;

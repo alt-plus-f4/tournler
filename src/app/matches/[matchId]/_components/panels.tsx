@@ -540,6 +540,7 @@ function StatTable({ label, stats, result }: { label: string; stats: PlayerStatR
 		{ k: 0, d: 0, a: 0 },
 	);
 	const topKills = sorted[0]?.kills ?? 0;
+	const hasAdvanced = stats.some((s) => s.advanced);
 	return (
 		<section className='overflow-hidden rounded-md border border-border bg-neutral-950/90'>
 			<header className='flex items-center justify-between gap-3 border-b border-border px-4 py-3'>
@@ -550,14 +551,14 @@ function StatTable({ label, stats, result }: { label: string; stats: PlayerStatR
 				<p className='px-4 py-6 text-sm text-muted-foreground'>No stats reported for this side yet.</p>
 			) : (
 				<div className='overflow-x-auto'>
-					<table className='w-full min-w-[420px] text-sm'>
+					<table className={cn('w-full text-sm', hasAdvanced ? 'min-w-[540px]' : 'min-w-[420px]')}>
 						<thead>
 							<tr className='text-left text-xs font-bold uppercase tracking-[0.1em] text-muted-foreground'>
 								<th scope='col' className='sticky left-0 z-10 bg-neutral-950 px-4 py-2 font-bold'>
 									Player
 								</th>
-								{['K', 'D', 'A', '+/−', 'K/D'].map((h) => (
-									<th key={h} scope='col' className='w-14 px-2 py-2 text-right font-bold last:pr-4'>
+								{['K', 'D', 'A', '+/−', 'K/D', ...(hasAdvanced ? ['ADR', 'HS%', 'KAST', 'Rating'] : [])].map((h) => (
+									<th key={h} scope='col' className={cn('py-2 text-right font-bold last:pr-4', hasAdvanced ? 'w-11 px-1 tracking-normal' : 'w-14 px-2')}>
 										{h}
 									</th>
 								))}
@@ -577,11 +578,17 @@ function StatTable({ label, stats, result }: { label: string; stats: PlayerStatR
 												<span className='truncate text-white underline-offset-4 group-hover/player:underline group-has-[a:focus-visible]/player:underline'>{s.user.name || 'Unknown player'}</span>
 											</Link>
 										</td>
-										<td className={cn('px-2 py-2.5 text-right font-mono tabular-nums', s.kills === topKills && topKills > 0 ? 'font-bold text-white' : 'text-neutral-200')}>{s.kills}</td>
-										<td className='px-2 py-2.5 text-right font-mono tabular-nums text-neutral-200'>{s.deaths}</td>
-										<td className='px-2 py-2.5 text-right font-mono tabular-nums text-neutral-200'>{s.assists}</td>
-										<td className={cn('px-2 py-2.5 text-right font-mono tabular-nums', diff > 0 ? 'text-neutral-100' : 'text-muted-foreground')}>{diff > 0 ? `+${diff}` : diff}</td>
-										<td className='px-2 py-2.5 pr-4 text-right font-mono tabular-nums text-neutral-200'>{formatKd(s.kills, s.deaths)}</td>
+										<td className={cn('px-1 py-2.5 text-right font-mono tabular-nums', s.kills === topKills && topKills > 0 ? 'font-bold text-white' : 'text-neutral-200')}>{s.kills}</td>
+										<td className='px-1 py-2.5 text-right font-mono tabular-nums text-neutral-200'>{s.deaths}</td>
+										<td className='px-1 py-2.5 text-right font-mono tabular-nums text-neutral-200'>{s.assists}</td>
+										<td className={cn('px-1 py-2.5 text-right font-mono tabular-nums', diff > 0 ? 'text-neutral-100' : 'text-muted-foreground')}>{diff > 0 ? `+${diff}` : diff}</td>
+										<td className='px-1 py-2.5 text-right font-mono tabular-nums text-neutral-200 last:pr-4'>{formatKd(s.kills, s.deaths)}</td>
+										{hasAdvanced &&
+											[s.advanced?.adr.toFixed(0), s.advanced?.hsPercent.toFixed(0), s.advanced?.kastPercent.toFixed(0), s.advanced?.rating.toFixed(2)].map((value, i) => (
+												<td key={i} className='px-1 py-2.5 text-right font-mono tabular-nums text-neutral-200 last:pr-4'>
+													{value ?? '–'}
+												</td>
+											))}
 									</tr>
 								);
 							})}
@@ -589,11 +596,12 @@ function StatTable({ label, stats, result }: { label: string; stats: PlayerStatR
 						<tfoot>
 							<tr className='border-t border-border text-muted-foreground'>
 								<td className='sticky left-0 z-10 bg-neutral-950 px-4 py-2 text-xs uppercase tracking-[0.1em]'>Team</td>
-								<td className='px-2 py-2 text-right font-mono tabular-nums'>{totals.k}</td>
-								<td className='px-2 py-2 text-right font-mono tabular-nums'>{totals.d}</td>
-								<td className='px-2 py-2 text-right font-mono tabular-nums'>{totals.a}</td>
+								<td className='px-1 py-2 text-right font-mono tabular-nums'>{totals.k}</td>
+								<td className='px-1 py-2 text-right font-mono tabular-nums'>{totals.d}</td>
+								<td className='px-1 py-2 text-right font-mono tabular-nums'>{totals.a}</td>
 								<td className='px-2 py-2' />
-								<td className='px-2 py-2 pr-4 text-right font-mono tabular-nums'>{formatKd(totals.k, totals.d)}</td>
+								<td className='px-1 py-2 text-right font-mono tabular-nums last:pr-4'>{formatKd(totals.k, totals.d)}</td>
+								{hasAdvanced && <td colSpan={4} />}
 							</tr>
 						</tfoot>
 					</table>
@@ -603,7 +611,7 @@ function StatTable({ label, stats, result }: { label: string; stats: PlayerStatR
 	);
 }
 
-/** Scoreboard tab: per-player K/D/A from the server's playerStats payload, one table per side. */
+/** Scoreboard tab: per-player stats reported by the server, one table per side. */
 export function ScoreboardTab({ match }: { match: Match }) {
 	const { teamALabel, teamBLabel } = getSideLabels(match);
 	const stats = getStatsBySide(match);

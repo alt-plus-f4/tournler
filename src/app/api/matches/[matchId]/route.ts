@@ -1,5 +1,6 @@
 import { db } from '@/lib/db';
 import { getAuthSession } from '@/lib/auth';
+import { advancedStats } from '@/lib/tournaments/map-stats';
 import { userHasPermission } from '@/lib/helpers/permissions';
 import { MatchLifecycleError, MatchResultConflictError, recordMatchResult, startMatch, pauseMatch, resumeMatch, restartMatch, forceStartMatch } from '@/lib/tournaments/bracket-advancement';
 import { dequeueMatch, getQueuePosition, prioritizeQueuedMatch } from '@/lib/tournaments/match-queue';
@@ -90,6 +91,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ matc
 					include: { user: { select: { id: true, name: true, image: true } } },
 					orderBy: { kills: 'desc' },
 				},
+				mapStats: { select: { userId: true, kills: true, headshotKills: true, damage: true, roundsPlayed: true, kastRounds: true, rating: true } },
 			},
 		});
 
@@ -102,8 +104,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ matc
 		// raw Steam ID and badge rows are stripped; only `verified` and `faceitLevel` are returned.
 		const rosteredMembers = [...(match.teamA?.members ?? []), ...(match.teamB?.members ?? []), ...match.participants.map((p) => p.user)];
 		const withFaceitLevel = await flairMapper(rosteredMembers);
+		const { mapStats, ...matchFields } = match;
 		const matchWithFaceitLevels = {
-			...match,
+			...matchFields,
+			playerStats: match.playerStats.map((s) => ({ ...s, advanced: advancedStats(mapStats.filter((m) => m.userId === s.userId)) })),
 			// Effective series length: the per-match override, else the tournament default.
 			bestOf: match.bestOf ?? match.tournament.bestOf,
 			teamA: match.teamA ? { ...match.teamA, members: match.teamA.members.map(withFaceitLevel) } : null,

@@ -182,6 +182,7 @@ model User {
 
   organizedTournaments Cs2Tournament[]    @relation("TournamentOrganizers")
   playerMatchStats     PlayerMatchStat[]
+  playerMapStats       PlayerMapStat[]
   badges               UserBadge[]
   newsPosts            NewsPost[]
   newsComments         NewsComment[]
@@ -458,6 +459,7 @@ model Matches {
 
   gameServer   GameServer?
   playerStats  PlayerMatchStat[]
+  mapStats     PlayerMapStat[]
   participants MatchParticipant[]
   draftPicks   MatchDraftPick[]
   mapActions   MatchMapAction[]
@@ -735,6 +737,44 @@ model PlayerMatchStat {
   @@index([userId])
   @@index([teamId])
   @@map("player_match_stats")
+}
+
+/// What MatchZy reported for one player on one map (its round_end / map_result events). Each event is
+/// a full snapshot of the map so far, so it replaces the row. PlayerMatchStat holds the sum over the
+/// match's maps. See src/lib/tournaments/map-stats.ts.
+model PlayerMapStat {
+  id Int @id @default(autoincrement()) @map("id")
+
+  matchId Int     @map("match_id")
+  match   Matches @relation(fields: [matchId], references: [id], onDelete: Cascade)
+
+  mapOrder Int    @map("map_order")
+  steamId  String @map("steam_id")
+  name     String @map("name")
+
+  // Null when no Tournler account is linked to the SteamID.
+  userId String? @map("user_id")
+  user   User?   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  side MatchSlot @map("side")
+
+  kills         Int   @default(0) @map("kills")
+  deaths        Int   @default(0) @map("deaths")
+  assists       Int   @default(0) @map("assists")
+  headshotKills Int   @default(0) @map("headshot_kills")
+  damage        Int   @default(0) @map("damage")
+  roundsPlayed  Int   @default(0) @map("rounds_played")
+  /// Rounds with a kill, assist, survival or trade.
+  kastRounds    Int   @default(0) @map("kast_rounds")
+  rating        Float @default(0) @map("rating")
+  /// Everything MatchZy sent: utility damage, clutches, multi-kills, weapons, money, ...
+  stats         Json  @map("stats")
+
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@unique([matchId, mapOrder, steamId])
+  @@index([userId])
+  @@map("player_map_stats")
 }
 
 model Badge {

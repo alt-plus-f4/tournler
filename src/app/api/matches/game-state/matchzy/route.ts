@@ -7,6 +7,10 @@ import { updateLiveScore } from '@/lib/tournaments/live-score';
 import { hostsGameServers } from '@/lib/tournaments/game-rules';
 import { GAME_LOG_EVENTS } from '@/lib/tournaments/game-log';
 import { recordGameLogEvent } from '@/lib/tournaments/game-log-store';
+import { recordMapStats } from '@/lib/tournaments/map-stats';
+import { claimUploadedDemo } from '@/lib/cs2/demo-upload';
+
+const HANDLED_EVENTS = new Set(['series_start', 'round_end', 'map_result', 'series_end', 'demo_upload_ended']);
 
 /**
  * POST /api/matches/game-state/matchzy
@@ -34,6 +38,10 @@ import { recordGameLogEvent } from '@/lib/tournaments/game-log-store';
  *     `team2` `.score` shape as `map_result` — this is the live, in-progress round score, routed
  *     through `updateLiveScore()` (not `applyGameStateUpdate()`) since it must never touch
  *     status/winner/completion, only the score display.
+ *   - `round_end` and `map_result` also list every player's stats for the map so far
+ *     (`team1.players[].stats`), stored by `recordMapStats()`.
+ *   - `demo_upload_ended` (`map_number`, `filename`, `success`) follows every demo upload; the file
+ *     is already in Blob by then and `claimUploadedDemo()` links it to its map.
  *   - `series_start` (`MatchZySeriesStartedEvent`) fires once ready-up actually completes and the
  *     series begins — routed through `goLiveFromServer()` so a match pre-warmed by
  *     `prewarmUpcomingMatches` (loaded early, before an admin clicks Start) still flips to LIVE in
@@ -56,7 +64,7 @@ export async function POST(request: Request) {
 		}
 
 		const event = (body as Record<string, unknown>).event;
-		if (event !== 'map_result' && event !== 'series_end' && event !== 'round_end' && event !== 'series_start' && !(typeof event === 'string' && GAME_LOG_EVENTS.has(event))) {
+		if (typeof event !== 'string' || !(HANDLED_EVENTS.has(event) || GAME_LOG_EVENTS.has(event))) {
 			// Other MatchZy event types (player_connect, ...) carry nothing this pipeline needs.
 			return NextResponse.json({ success: true, ignored: typeof event === 'string' ? event : 'unknown' });
 		}
@@ -83,7 +91,7 @@ export async function POST(request: Request) {
 
 		// Live game log (kills, bomb events, round results): best effort, never allowed to fail the
 		// score/result handling below. round_end and map_result are logged here and handled further down.
-		if (typeof event === 'string' && GAME_LOG_EVENTS.has(event)) {
+		if (GAME_LOG_EVENTS.has(event)) {
 			await recordGameLogEvent(matchId, body).catch((error) => console.error(`Failed to log MatchZy ${event} for match ${matchId}:`, error));
 			if (event !== 'round_end' && event !== 'map_result') return NextResponse.json({ success: true });
 		}
@@ -100,6 +108,21 @@ export async function POST(request: Request) {
 		// the series-level path below would crown a series winner off a single map's result.
 		if (event === 'map_result' && mapOrder === undefined) {
 			return NextResponse.json({ error: 'map_result requires a non-negative integer map_number' }, { status: 400 });
+		}
+
+		if (event === 'demo_upload_ended') {
+			if (data.success !== true) {
+				console.error(`MatchZy could not upload demo ${data.filename} of match ${matchId}; it is still on the game server, in csgo/MatchZy/`);
+				return NextResponse.json({ success: true });
+			}
+			// MatchZy sends this event again after a 5xx, which gives Blob time to list the file.
+			if (await claimUploadedDemo(matchId, mapOrder)) return NextResponse.json({ success: true });
+			return NextResponse.json({ error: 'The uploaded demo is not in storage yet' }, { status: 503 });
+		}
+
+		// Never allowed to hold up the score or result.
+		if (event === 'round_end' || event === 'map_result') {
+			await recordMapStats(match, mapOrder ?? 0, data).catch((error) => console.error(`Failed to store player stats for match ${matchId}:`, error));
 		}
 
 		if (event === 'round_end') {
