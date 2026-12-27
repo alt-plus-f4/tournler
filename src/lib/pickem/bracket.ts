@@ -81,6 +81,22 @@ export function lineupReady(rounds: PickemRound[]): boolean {
 	return first.matches.every((m) => isBye(m) || (m.teamAId !== null && m.teamBId !== null));
 }
 
+/**
+ * The rounds before the final, split into the half that feeds each side of it. Follows the bracket's
+ * own links rather than positions, so a match always sits next to the one its winner goes to.
+ */
+export function bracketHalves(rounds: PickemRound[]): [PickemRound[], PickemRound[]] {
+	const byId = new Map(rounds.flatMap((r) => r.matches).map((m) => [m.id, m]));
+	const finalId = rounds.at(-1)?.matches[0]?.id;
+	const isLeft = (match: PickemMatch): boolean => {
+		let m: PickemMatch | undefined = match;
+		while (m && m.nextMatchId !== finalId) m = m.nextMatchId === null ? undefined : byId.get(m.nextMatchId);
+		return m?.nextMatchSlot === 'TEAM_A';
+	};
+	const half = (left: boolean) => rounds.slice(0, -1).map((r) => ({ ...r, matches: r.matches.filter((m) => isLeft(m) === left) }));
+	return [half(true), half(false)];
+}
+
 /** Matches a user actually picks (everything but byes). */
 export function pickableMatches(rounds: PickemRound[]): PickemMatch[] {
 	return rounds.flatMap((r) => r.matches).filter((m) => !isBye(m));
@@ -140,10 +156,14 @@ export interface PickemWindow {
 	stoppedAt: Date | string | null;
 }
 
-/** Open from opensAt until locksAt (the countdown) or a manual stop, whichever comes first. */
-export function pickemPhase(event: PickemWindow | null, now = Date.now()): PickemPhase {
+/**
+ * Open from opensAt until locksAt (the countdown) or a manual stop, whichever comes first. `started`
+ * is for the Swiss stage: one pick covers a team's whole run, so all of it locks with the first match.
+ */
+export function pickemPhase(event: PickemWindow | null, { started = false, now = Date.now() } = {}): PickemPhase {
 	if (!event?.opensAt) return 'not_started';
 	if (new Date(event.opensAt).getTime() > now) return 'not_started';
+	if (started) return 'locked';
 	if (event.stoppedAt) return 'locked';
 	if (event.locksAt && new Date(event.locksAt).getTime() <= now) return 'locked';
 	return 'open';

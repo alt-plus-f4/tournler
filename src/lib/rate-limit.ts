@@ -52,3 +52,22 @@ export function checkRateLimit(key: string, limit: number, windowMs: number): bo
 	existing.count += 1;
 	return true;
 }
+
+/** Polls of one live URL from one network, per minute: a hall of 1000 people on one Wi-Fi. */
+const LIVE_READS_PER_URL = 30_000;
+/** Different live URLs one network may poll per minute. This is what stops someone walking every id. */
+const LIVE_URLS_PER_IP = 300;
+
+/**
+ * For the public reads that pages poll (LIVE_READS in src/proxy.ts). Everyone at a venue shares one
+ * public IP, so a plain per-IP limit locks out the players themselves. Repeats of one URL are nearly
+ * free (sharedRead answers them from memory), so those get a high ceiling, and the tight limit is on
+ * how many different URLs a network asks for.
+ */
+export function checkLiveReadLimit(ip: string, pathname: string, windowMs = 60_000): boolean {
+	const key = `live:${ip}:${pathname}`;
+	const known = buckets.get(key);
+	const isNewUrl = !known || known.resetAt <= Date.now();
+	if (isNewUrl && !checkRateLimit(`live-urls:${ip}`, LIVE_URLS_PER_IP, windowMs)) return false;
+	return checkRateLimit(key, LIVE_READS_PER_URL, windowMs);
+}

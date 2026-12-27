@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
+import { sharedRead, SHARED_TTL } from '@/lib/cache/shared-read';
+import { wantsFresh } from '@/lib/viewer';
 import { getAuthSession } from '@/lib/auth';
 import { userHasPermission } from '@/lib/helpers/permissions';
 import { getDraftState, recordDraftPick, DraftError } from '@/lib/tournaments/draft';
@@ -22,7 +24,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ matc
 	const id = Number.parseInt(matchId, 10);
 	if (Number.isNaN(id)) return NextResponse.json({ error: 'Invalid match ID' }, { status: 400 });
 
-	const match = await loadMatchForDraft(id);
+	const match = await sharedRead(`draft:${id}`, SHARED_TTL.match, () => loadMatchForDraft(id), { fresh: await wantsFresh(request) });
 	if (!match) return NextResponse.json({ error: 'Match not found' }, { status: 404 });
 	if (!hostsGameServers(match.tournament.game)) return NextResponse.json({ error: new HostedServerUnsupportedError(match.tournament.game, 'draft players for').message }, { status: 409 });
 	if (!match.isPickup || match.pickupMode !== 'CAPTAIN_DRAFT') return NextResponse.json({ error: 'This match has no captain draft' }, { status: 400 });

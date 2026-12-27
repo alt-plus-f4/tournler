@@ -12,7 +12,8 @@ import { PlayerAvatar } from '@/components/PlayerAvatar';
 import { AdminPage, AdminHeader, OpsPanel, StatusPill, segmentedButton, segmentedGroup } from '@/components/admin/AdminPage';
 import { useToast } from '@/lib/hooks/use-toast';
 import { formatCountdown, useCountdown } from '@/lib/hooks/use-countdown';
-import { pickemPhase } from '@/lib/pickem/bracket';
+import type { PickemPhase } from '@/lib/pickem/bracket';
+import type { SwissSlot } from '@/lib/pickem/swiss';
 import { cn } from '@/lib/utils';
 
 type Stage = 'QUARTERFINAL' | 'SEMIFINAL';
@@ -34,6 +35,12 @@ interface Slot {
 }
 interface PickemSummary {
 	supported: boolean;
+	kind: 'swiss' | 'playoffs';
+	phase: PickemPhase;
+	/** Swiss only: the linked playoffs, and what it can be linked to. */
+	playoffsId: number | null;
+	playoffOptions: { id: number; name: string }[];
+	slots: Record<SwissSlot, number> | null;
 	ready: boolean;
 	opensAt: string | null;
 	locksAt: string | null;
@@ -176,9 +183,13 @@ const DURATIONS = [
 function PickemPanel({ tournamentId, pickem, busy, run }: { tournamentId: number; pickem: PickemSummary | null; busy: string | null; run: Run }) {
 	const [minutes, setMinutes] = useState(60);
 	const remaining = useCountdown(pickem?.locksAt ?? null);
-	const phase = pickemPhase(pickem && { opensAt: pickem.opensAt, locksAt: pickem.locksAt, stoppedAt: pickem.stoppedAt });
+	const phase = pickem?.phase ?? 'not_started';
+	const isSwiss = pickem?.kind === 'swiss';
 	// The countdown hitting zero flips the phase client-side without a refresh.
 	const live = phase === 'open' && (remaining === null || remaining > 0);
+	// Once a Swiss match has started its picks stay locked.
+	const canReopen = !isSwiss || live || !!pickem?.ready;
+	const lockedByMatch = isSwiss && phase === 'locked' && !pickem?.stoppedAt && remaining !== null && remaining > 0;
 	const url = `/api/admin/tournaments/${tournamentId}/pickem`;
 	const act = (action: string, body: object = {}, success?: string) => run(`pickem:${action}`, () => send(url, { method: 'POST', body: JSON.stringify({ action, ...body }) }), success);
 
@@ -197,7 +208,7 @@ function PickemPanel({ tournamentId, pickem, busy, run }: { tournamentId: number
 	return (
 		<OpsPanel
 			id='ops-pickem'
-			title='Playoff pick’em'
+			title={isSwiss ? 'Swiss pick’em' : 'Playoff pick’em'}
 			aside={
 				<span className='flex items-center gap-3'>
 					{header}
@@ -208,7 +219,7 @@ function PickemPanel({ tournamentId, pickem, busy, run }: { tournamentId: number
 			}
 		>
 			{!pickem?.supported ? (
-				<p className='p-[18px] text-sm text-muted-foreground'>Pick’em runs on single-elimination brackets. This tournament uses another format.</p>
+				<p className='p-[18px] text-sm text-muted-foreground'>Pick’em runs on single-elimination brackets and on Swiss tournaments of at least 3 rounds.</p>
 			) : (
 				<div className='grid gap-0 md:grid-cols-[minmax(0,1fr)_220px]'>
 					<div className='space-y-5 p-[18px]'>
@@ -216,22 +227,39 @@ function PickemPanel({ tournamentId, pickem, busy, run }: { tournamentId: number
 						<div className='rounded-md border border-border bg-black px-4 py-3.5'>
 							<p className='text-[11px] font-bold uppercase tracking-[0.1em] text-neutral-400'>{live ? 'Locks in' : phase === 'not_started' ? 'Status' : 'Locked'}</p>
 							<p className={cn('mt-1 font-mono text-3xl font-medium tabular-nums leading-none', live ? 'text-white' : 'text-neutral-400')} aria-live='off'>
-								{live ? (remaining === null ? '—' : formatCountdown(remaining)) : phase === 'not_started' ? 'Not open' : formatLockedAt(pickem.stoppedAt ?? pickem.locksAt)}
+								{live
+									? remaining === null
+										? '—'
+										: formatCountdown(remaining)
+									: phase === 'not_started'
+										? 'Not open'
+										: lockedByMatch
+											? 'Match started'
+											: formatLockedAt(pickem.stoppedAt ?? pickem.locksAt)}
 							</p>
 							<p className='mt-2 text-xs text-muted-foreground'>
 								<span className='font-mono tabular-nums text-foreground'>{pickem.entrants}</span> {pickem.entrants === 1 ? 'entrant' : 'entrants'} ·{' '}
-								{pickem.rounds.length > 0 ? pickem.rounds.map((r) => `${r.label} ${r.points}pt`).join(' · ') : 'no playoff matches yet'}
+								{isSwiss
+									? pickem.slots
+										? `${pickem.slots.PERFECT} unbeaten · ${pickem.slots.ADVANCE} through · ${pickem.slots.WINLESS} winless, 1pt each`
+										: 'not enough teams yet'
+									: pickem.rounds.length > 0
+										? pickem.rounds.map((r) => `${r.label} ${r.points}pt`).join(' · ')
+										: 'no playoff matches yet'}
 							</p>
 						</div>
 
 						{!pickem.ready && phase === 'not_started' ? (
 							<p className='flex gap-2 text-sm text-muted-foreground'>
 								<Hourglass className='mt-0.5 h-4 w-4 shrink-0' aria-hidden />
-								Opens once the bracket exists and every quarter-final knows both teams. Start the tournament first.
+								{isSwiss
+									? 'Close registration with at least 4 teams, then open this before the first match starts.'
+									: 'Opens once the bracket exists and every quarter-final knows both teams. Start the tournament first.'}
 							</p>
 						) : (
 							<div className='space-y-3'>
-								<div>
+								{isSwiss && canReopen && <p className='text-sm text-muted-foreground'>Picks also lock when the first match starts, even with time left.</p>}
+								<div className={canReopen ? undefined : 'hidden'}>
 									<p id='pickem-duration' className='mb-2 text-xs font-bold uppercase tracking-[0.1em] text-neutral-400'>
 										{live ? 'Add time' : phase === 'not_started' ? 'Open for' : 'Reopen for'}
 									</p>
@@ -255,7 +283,7 @@ function PickemPanel({ tournamentId, pickem, busy, run }: { tournamentId: number
 											Start pick’em
 										</Button>
 									)}
-									{phase !== 'not_started' && (
+									{phase !== 'not_started' && canReopen && (
 										<Button
 											variant={live ? 'outline' : 'default'}
 											isLoading={busy === 'pickem:extend'}
@@ -284,6 +312,28 @@ function PickemPanel({ tournamentId, pickem, busy, run }: { tournamentId: number
 										/>
 									)}
 								</div>
+							</div>
+						)}
+						{isSwiss && (
+							<div className='border-t border-border pt-4'>
+								<Label htmlFor='pickem-playoffs' className='mb-2 block text-xs font-bold uppercase tracking-[0.1em] text-neutral-400'>
+									Playoffs after this stage
+								</Label>
+								<select
+									id='pickem-playoffs'
+									value={pickem.playoffsId ?? ''}
+									disabled={busy !== null}
+									onChange={(e) => act('link', { playoffsTournamentId: e.target.value ? Number(e.target.value) : null }, e.target.value ? 'Playoffs linked' : 'Playoffs unlinked')}
+									className='h-10 w-full rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+								>
+									<option value=''>None</option>
+									{pickem.playoffOptions.map((t) => (
+										<option key={t.id} value={t.id}>
+											{t.name}
+										</option>
+									))}
+								</select>
+								<p className='mt-2 text-xs text-muted-foreground'>Pick’em then shows both tournaments as two stages. Each keeps its own timer and leaderboard.</p>
 							</div>
 						)}
 					</div>

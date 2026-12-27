@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { db } from '@/lib/db';
 import { getAuthSession } from '@/lib/auth';
+import { sharedRead, SHARED_TTL } from '@/lib/cache/shared-read';
+import { getViewerToken, wantsFresh } from '@/lib/viewer';
 
 type Params = { params: Promise<{ matchId: string }> };
 
@@ -48,19 +50,26 @@ function lockReason(match: PredictableMatch) {
 	return null;
 }
 
-export async function GET(_request: Request, { params }: Params) {
+/** The match and the crowd split: the same for every viewer. */
+async function loadPredictionView(matchId: number) {
+	const match = await db.matches.findUnique({ where: { id: matchId }, select: matchSelect });
+	if (!match) return null;
+	const grouped = await db.prediction.groupBy({ by: ['pickedTeamId'], where: { matchId }, _count: { _all: true } });
+	return { match, grouped };
+}
+
+export async function GET(request: Request, { params }: Params) {
 	const matchId = parseMatchId((await params).matchId);
 	if (matchId === null) return NextResponse.json({ error: 'Invalid match ID' }, { status: 400 });
 
 	try {
-		const match = await db.matches.findUnique({ where: { id: matchId }, select: matchSelect });
-		if (!match) return NextResponse.json({ error: 'Match not found' }, { status: 404 });
+		const view = await sharedRead(`prediction:${matchId}`, SHARED_TTL.crowd, () => loadPredictionView(matchId), { fresh: await wantsFresh(request) });
+		if (!view) return NextResponse.json({ error: 'Match not found' }, { status: 404 });
+		const { match, grouped } = view;
 
-		const session = await getAuthSession();
-		const [grouped, own] = await Promise.all([
-			db.prediction.groupBy({ by: ['pickedTeamId'], where: { matchId }, _count: { _all: true } }),
-			session ? db.prediction.findUnique({ where: { userId_matchId: { userId: session.user.id, matchId } }, select: { pickedTeamId: true } }) : null,
-		]);
+		// Only shows people their own pick, so the signed cookie is enough; saving still needs a session.
+		const viewer = await getViewerToken();
+		const own = viewer ? await db.prediction.findUnique({ where: { userId_matchId: { userId: viewer.id, matchId } }, select: { pickedTeamId: true } }) : null;
 
 		const countFor = (teamId: number | null) => (teamId === null ? 0 : (grouped.find((g) => g.pickedTeamId === teamId)?._count._all ?? 0));
 		return NextResponse.json({

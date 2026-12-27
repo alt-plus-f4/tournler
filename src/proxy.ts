@@ -2,7 +2,7 @@ import { getToken } from 'next-auth/jwt';
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { isAdminRole } from '@/lib/helpers/permission-map';
-import { checkRateLimit } from '@/lib/rate-limit';
+import { checkLiveReadLimit, checkRateLimit } from '@/lib/rate-limit';
 import { isSiteOpen } from '@/lib/launch';
 
 // Route-level auth runs here once, before any rendering, instead of in layouts. It only decides
@@ -18,7 +18,7 @@ import { isSiteOpen } from '@/lib/launch';
  * matters: the first matching pattern wins, so put more specific routes before the `/api/` catch-all.
  * See src/lib/rate-limit.ts for why this is per-instance, not a distributed guarantee.
  */
-const API_RATE_LIMITS: { pattern: RegExp; limit: number; windowMs: number; label: string }[] = [
+const API_RATE_LIMITS: { pattern: RegExp; readsOnly?: boolean; limit: number; windowMs: number; label: string }[] = [
 	// MatchZy posts every kill, hit and grenade, and all servers on a host share its IP. A limit that
 	// bites loses map results, so this is only a ceiling for a runaway server; the token check in the
 	// route is what keeps strangers out.
@@ -26,14 +26,23 @@ const API_RATE_LIMITS: { pattern: RegExp; limit: number; windowMs: number; label
 	// Runs transactional bracket generation for every due tournament; only ever needs to run every
 	// few minutes (the cron interval) or a handful of times by an admin.
 	{ pattern: /^\/api\/tournaments\/check-start\/?$/, limit: 10, windowMs: 60_000, label: 'check-start' },
-	// Sign-in/callback/Steam OpenID endpoints: classic credential-stuffing/spam surface.
-	{ pattern: /^\/api\/auth\//, limit: 30, windowMs: 60_000, label: 'auth' },
+	// Every page load asks who is signed in, and a whole venue shares one IP.
+	{ pattern: /^\/api\/auth\/(session|csrf|providers)\/?$/, readsOnly: true, limit: 3000, windowMs: 60_000, label: 'auth-read' },
+	// Sends an email to any address typed in: the one sign-in route worth spamming, so it stays tight.
+	{ pattern: /^\/api\/auth\/signin\/email\/?$/, limit: 30, windowMs: 60_000, label: 'auth-email' },
+	// Discord/Steam sign-in and callbacks (no passwords to guess). Two or three requests per person,
+	// and at the start of an event everyone signs in at once.
+	{ pattern: /^\/api\/auth\//, limit: 600, windowMs: 60_000, label: 'auth' },
 	// vMix polls each data source on its own timer, and a production runs several from one IP.
 	{ pattern: /^\/api\/vmix\//, limit: 600, windowMs: 60_000, label: 'vmix' },
-	// Fallback for every other API route (forum posting, team invites, etc.) — generous enough not
-	// to bother normal usage, present so nothing is completely unbounded.
+	// Fallbacks for every other API route, present so nothing is completely unbounded. Reads are split
+	// from writes (forum posting, team invites, joins) because one page load makes several of them.
+	{ pattern: /^\/api\//, readsOnly: true, limit: 1500, windowMs: 60_000, label: 'api-read' },
 	{ pattern: /^\/api\//, limit: 180, windowMs: 60_000, label: 'api-default' },
 ];
+
+/** Public reads that open pages poll every few seconds, all answered through sharedRead. */
+const LIVE_READS = /^\/api\/(matches\/[^/]+(\/(veto|draft|events|prediction))?|tournaments\/[^/]+\/(matches|standings|player-stats|predictions|pickem))\/?$/;
 
 // Vercel's edge overwrites `x-forwarded-for` on every request reaching a Function/Proxy and does
 // not forward external IPs, specifically to prevent spoofing (see
@@ -73,7 +82,12 @@ export default async function proxy(request: NextRequest) {
 	// API routes handle their own auth (see route handlers / docs/ROLE_AND_API_GUIDE.md) — proxy only
 	// adds a rate-limit gate here, it must never redirect/require a session for these.
 	if (pathname.startsWith('/api/')) {
-		const rule = API_RATE_LIMITS.find((r) => r.pattern.test(pathname));
+		const isRead = request.method === 'GET' || request.method === 'HEAD';
+		// `?fresh=1` skips the shared copy, so it counts as an ordinary request.
+		if (isRead && LIVE_READS.test(pathname) && !request.nextUrl.searchParams.has('fresh')) {
+			return checkLiveReadLimit(clientIp(request), pathname) ? NextResponse.next() : NextResponse.json({ error: 'Too many requests' }, { status: 429 });
+		}
+		const rule = API_RATE_LIMITS.find((r) => r.pattern.test(pathname) && (!r.readsOnly || isRead));
 		if (rule) {
 			const allowed = checkRateLimit(`${rule.label}:${clientIp(request)}`, rule.limit, rule.windowMs);
 			if (!allowed) {

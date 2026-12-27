@@ -196,6 +196,7 @@ model User {
   draftPicks           MatchDraftPick[]
   predictions          Prediction[]
   pickemPicks          PickemPick[]
+  pickemSwissPicks     PickemSwissPick[]
 
   accounts Account[]
   sessions Session[]
@@ -250,9 +251,11 @@ model Cs2Tournament {
   registrationOpen Boolean @default(false) @map("registration_open")
 
   // Quarter/semi-final kickoff options; teams mark which they can play when they register.
-  timeSlots TournamentTimeSlot[]
+  timeSlots        TournamentTimeSlot[]
   // HLTV-style playoff bracket pick'em (single elimination only), opened and stopped by staff.
-  pickem    PickemEvent?
+  pickem           PickemEvent?         @relation("PickemEventTournament")
+  /// The Swiss pick'em this tournament is the playoffs of (see PickemEvent.playoffsTournament).
+  pickemSwissStage PickemEvent?         @relation("PickemEventPlayoffs")
 
   organizerId String @map("organizer_id")
   organizer   User   @relation("TournamentOrganizers", fields: [organizerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
@@ -1240,13 +1243,19 @@ model ActivityItem {
 model PickemEvent {
   id           Int           @id @default(autoincrement()) @map("id")
   tournamentId Int           @unique @map("tournament_id")
-  tournament   Cs2Tournament @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  tournament   Cs2Tournament @relation("PickemEventTournament", fields: [tournamentId], references: [id], onDelete: Cascade)
+
+  /// Swiss tournaments only: the bracket tournament its winners go on to. Pick'em then shows both as
+  /// two stages of one event.
+  playoffsTournamentId Int?           @unique @map("playoffs_tournament_id")
+  playoffsTournament   Cs2Tournament? @relation("PickemEventPlayoffs", fields: [playoffsTournamentId], references: [id], onDelete: SetNull)
 
   opensAt   DateTime? @map("opens_at")
   locksAt   DateTime? @map("locks_at")
   stoppedAt DateTime? @map("stopped_at")
 
-  picks PickemPick[]
+  picks      PickemPick[]
+  swissPicks PickemSwissPick[]
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -1274,4 +1283,33 @@ model PickemPick {
   @@index([eventId])
   @@index([userId])
   @@map("pickem_picks")
+}
+
+/// What a Swiss pick says about a team: wins without losing, gets through with a loss, or loses
+/// every match (3-0 / 3-1 or 3-2 / 0-3 in a five-round Swiss). See src/lib/pickem/swiss.ts.
+enum PickemSwissSlot {
+  PERFECT
+  ADVANCE
+  WINLESS
+
+  @@map("pickem_swiss_slot")
+}
+
+model PickemSwissPick {
+  id      Int         @id @default(autoincrement()) @map("id")
+  eventId Int         @map("event_id")
+  event   PickemEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  userId  String      @map("user_id") @db.Uuid
+  user    User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  /// Cs2Team id, a plain column like PickemPick.pickedTeamId.
+  teamId Int             @map("team_id")
+  slot   PickemSwissSlot @map("slot")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@unique([eventId, userId, teamId])
+  @@index([userId])
+  @@map("pickem_swiss_picks")
 }

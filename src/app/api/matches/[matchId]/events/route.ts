@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { readGameLog } from '@/lib/tournaments/game-log-store';
+import { sharedRead, SHARED_TTL } from '@/lib/cache/shared-read';
 
 const noStore = { 'Cache-Control': 'no-store' };
 
@@ -24,10 +25,14 @@ export async function GET(request: Request, { params }: { params: Promise<{ matc
 			if (!Number.isInteger(after) || after < 0) return NextResponse.json({ error: 'Invalid cursor' }, { status: 400, headers: noStore });
 		}
 
-		const match = await db.matches.findUnique({ where: { id: matchId }, select: { id: true } });
-		if (!match) return NextResponse.json({ error: 'Match not found' }, { status: 404, headers: noStore });
+		// Viewers who are up to date all poll with the same cursor, so they share one read.
+		const log = await sharedRead(`events:${matchId}:${after ?? ''}`, SHARED_TTL.gameLog, async () => {
+			const match = await db.matches.findUnique({ where: { id: matchId }, select: { id: true } });
+			return match ? readGameLog(matchId, after) : null;
+		});
+		if (!log) return NextResponse.json({ error: 'Match not found' }, { status: 404, headers: noStore });
 
-		return NextResponse.json(await readGameLog(matchId, after), { headers: noStore });
+		return NextResponse.json(log, { headers: noStore });
 	} catch (error) {
 		console.error('Error fetching game log:', error);
 		return NextResponse.json({ error: 'Internal server error' }, { status: 500, headers: noStore });
