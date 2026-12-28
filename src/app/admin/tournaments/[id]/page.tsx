@@ -30,6 +30,7 @@ export default async function AdminTournamentOpsPage({ params }: { params: Promi
 			id: true,
 			name: true,
 			status: true,
+			game: true,
 			format: true,
 			startDate: true,
 			teamCapacity: true,
@@ -40,7 +41,19 @@ export default async function AdminTournamentOpsPage({ params }: { params: Promi
 	});
 	if (!tournament) notFound();
 
-	const board = await getPickemBoard(id, null);
+	const [board, playoffOptions] = await Promise.all([
+		// Fresh: staff look at this right after pressing a button on it.
+		getPickemBoard(id, null, { fresh: true }),
+		// Brackets this Swiss could lead to: same game, not already the playoffs of another Swiss.
+		tournament.format === 'SWISS'
+			? db.cs2Tournament.findMany({
+					where: { isSystem: false, format: 'SINGLE_ELIMINATION', game: tournament.game, OR: [{ pickemSwissStage: { is: null } }, { pickemSwissStage: { tournamentId: id } }] },
+					orderBy: { startDate: 'desc' },
+					take: 50,
+					select: { id: true, name: true },
+				})
+			: [],
+	]);
 
 	return (
 		<TournamentOpsClient
@@ -58,6 +71,11 @@ export default async function AdminTournamentOpsPage({ params }: { params: Promi
 			pickem={
 				board && {
 					supported: board.supported,
+					kind: board.kind,
+					phase: board.phase,
+					playoffsId: board.kind === 'swiss' ? (board.stages.find((s) => s.kind === 'playoffs')?.tournamentId ?? null) : null,
+					playoffOptions,
+					slots: board.swiss?.rules.slots ?? null,
 					ready: board.ready,
 					opensAt: board.opensAt,
 					locksAt: board.locksAt,

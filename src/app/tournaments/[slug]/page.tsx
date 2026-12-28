@@ -109,8 +109,8 @@ function TabsSkeleton() {
 		<div role='status' aria-busy='true'>
 			<span className='sr-only'>Loading tournament details…</span>
 			<div className='border-b border-border py-2 md:mx-4'>
-				<div className='flex justify-between gap-2 md:justify-start md:gap-16 lg:gap-24'>
-					{Array.from({ length: 6 }).map((_, i) => (
+				<div className='flex justify-between gap-2 md:justify-start lg:gap-6 xl:gap-12'>
+					{Array.from({ length: 8 }).map((_, i) => (
 						<div key={i} className='h-9 w-16 rounded-md bg-neutral-900 sm:w-20' />
 					))}
 				</div>

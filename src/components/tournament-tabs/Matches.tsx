@@ -51,7 +51,7 @@ function TeamSide({ team, score, isWinner, isLoser, side }: { team: MatchTeam | 
 }
 
 export default function Matches({ tournament }: { tournament: TournamentDetail }) {
-	const { data, error, isLoading } = useSWR<{ matches: Match[] }>(`/api/tournaments/${tournament.id}/matches`, fetcher, { refreshInterval: 5000 });
+	const { data, error, isLoading } = useSWR<{ matches: Match[] }>(`/api/tournaments/${tournament.id}/matches`, fetcher, { refreshInterval: tournament.status === 'COMPLETED' ? 0 : 5000 });
 	const matches = data?.matches ?? [];
 
 	if (isLoading) {

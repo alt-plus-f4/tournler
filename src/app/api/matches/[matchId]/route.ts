@@ -1,7 +1,9 @@
 import { db } from '@/lib/db';
 import { getAuthSession } from '@/lib/auth';
 import { advancedStats } from '@/lib/tournaments/map-stats';
-import { userHasPermission } from '@/lib/helpers/permissions';
+import { isAdminRole, userHasPermission } from '@/lib/helpers/permissions';
+import { sharedRead, SHARED_TTL } from '@/lib/cache/shared-read';
+import { getViewerToken, wantsFresh } from '@/lib/viewer';
 import { MatchLifecycleError, MatchResultConflictError, recordMatchResult, startMatch, pauseMatch, resumeMatch, restartMatch, forceStartMatch } from '@/lib/tournaments/bracket-advancement';
 import { dequeueMatch, getQueuePosition, prioritizeQueuedMatch } from '@/lib/tournaments/match-queue';
 import { flairMapper, playerFlairSelect } from '@/lib/helpers/player-flair';
@@ -21,120 +23,137 @@ function isHttpsUrl(value: string) {
 export const maxDuration = 60;
 
 /**
+ * Everything on the match page that is the same for every viewer. Shared between them (see
+ * sharedRead), so `gameServer.password` in here must be stripped before it goes out.
+ */
+async function loadMatchView(id: number) {
+	const match = await db.matches.findUnique({
+		where: { id },
+		include: {
+			tournament: {
+				select: {
+					id: true,
+					name: true,
+					startDate: true,
+					endDate: true,
+					status: true,
+					organizerId: true,
+					bestOf: true,
+					game: true,
+				},
+			},
+			teamA: {
+				select: {
+					id: true,
+					name: true,
+					logo: true,
+					background: true,
+					capitanId: true,
+					members: {
+						select: {
+							id: true,
+							name: true,
+							image: true,
+							createdAt: true,
+							...playerFlairSelect,
+						},
+					},
+				},
+			},
+			teamB: {
+				select: {
+					id: true,
+					name: true,
+					logo: true,
+					background: true,
+					capitanId: true,
+					members: {
+						select: {
+							id: true,
+							name: true,
+							image: true,
+							createdAt: true,
+							...playerFlairSelect,
+						},
+					},
+				},
+			},
+			winner: true,
+			gameServer: true,
+			participants: {
+				include: { user: { select: { id: true, name: true, image: true, ...playerFlairSelect } } },
+				orderBy: { joinedAt: 'asc' },
+			},
+			mapActions: { orderBy: { order: 'asc' } },
+			maps: { orderBy: { order: 'asc' } },
+			playerStats: {
+				include: { user: { select: { id: true, name: true, image: true } } },
+				orderBy: { kills: 'desc' },
+			},
+			mapStats: { select: { userId: true, kills: true, headshotKills: true, damage: true, roundsPlayed: true, kastRounds: true, rating: true } },
+		},
+	});
+	if (!match) return null;
+
+	// Verified badge + real FACEIT CS2 level for every rostered player (teams or pickup sides),
+	// one FACEIT lookup per unique linked Steam account (src/lib/helpers/player-flair.ts). The
+	// raw Steam ID and badge rows are stripped; only `verified` and `faceitLevel` are returned.
+	const rosteredMembers = [...(match.teamA?.members ?? []), ...(match.teamB?.members ?? []), ...match.participants.map((p) => p.user)];
+	const [withFaceitLevel, queuePosition] = await Promise.all([flairMapper(rosteredMembers), getQueuePosition(match.id)]);
+	const { mapStats, ...matchFields } = match;
+	return {
+		...matchFields,
+		playerStats: match.playerStats.map((s) => ({ ...s, advanced: advancedStats(mapStats.filter((m) => m.userId === s.userId)) })),
+		// Effective series length: the per-match override, else the tournament default.
+		bestOf: match.bestOf ?? match.tournament.bestOf,
+		teamA: match.teamA ? { ...match.teamA, members: match.teamA.members.map(withFaceitLevel) } : null,
+		teamB: match.teamB ? { ...match.teamB, members: match.teamB.members.map(withFaceitLevel) } : null,
+		participants: match.participants.map((p) => ({ ...p, user: withFaceitLevel(p.user) })),
+		queuePosition,
+	};
+}
+type MatchView = NonNullable<Awaited<ReturnType<typeof loadMatchView>>>;
+
+/**
+ * The connect password is the one thing standing between "anyone who loads this public page" and
+ * "anyone who can actually play" — MatchZy's own roster whitelist aside, there's no reason to hand
+ * it to a visitor who isn't an organizer/admin or one of the two rostered sides.
+ *
+ * The cookie rules out spectators without a query (nearly every viewer of a live match). Whoever is
+ * left is confirmed against the real session, so bans and removed roles still count immediately.
+ */
+async function canSeePassword(match: MatchView): Promise<boolean> {
+	const isRostered = (userId: string) =>
+		match.isPickup ? match.participants.some((p) => p.user.id === userId) : [...(match.teamA?.members ?? []), ...(match.teamB?.members ?? [])].some((m) => m.id === userId);
+
+	const viewer = await getViewerToken();
+	if (!viewer) return false;
+	if (!isRostered(viewer.id) && match.tournament.organizerId !== viewer.id && !isAdminRole(viewer.role)) return false;
+
+	const userId = (await getAuthSession())?.user?.id;
+	if (!userId) return false;
+	return isRostered(userId) || match.tournament.organizerId === userId || (await userHasPermission(userId, 'matches:manage'));
+}
+
+/**
  * GET /api/matches/[matchId]
- * Fetch match details including teams, scores, and game server info
+ * Fetch match details including teams, scores, and game server info. Shared between viewers for a
+ * couple of seconds; `?fresh=1` (signed in) skips that right after a change of your own.
  */
 export async function GET(request: Request, { params }: { params: Promise<{ matchId: string }> }) {
 	try {
-		const { matchId } = await params;
+		const id = Number.parseInt((await params).matchId, 10);
+		if (Number.isNaN(id)) return NextResponse.json({ error: 'Invalid match ID' }, { status: 400 });
 
-		const match = await db.matches.findUnique({
-			where: { id: parseInt(matchId) },
-			include: {
-				tournament: {
-					select: {
-						id: true,
-						name: true,
-						startDate: true,
-						endDate: true,
-						status: true,
-						organizerId: true,
-						bestOf: true,
-						game: true,
-					},
-				},
-				teamA: {
-					select: {
-						id: true,
-						name: true,
-						logo: true,
-						background: true,
-						capitanId: true,
-						members: {
-							select: {
-								id: true,
-								name: true,
-								image: true,
-								createdAt: true,
-								...playerFlairSelect,
-							},
-						},
-					},
-				},
-				teamB: {
-					select: {
-						id: true,
-						name: true,
-						logo: true,
-						background: true,
-						capitanId: true,
-						members: {
-							select: {
-								id: true,
-								name: true,
-								image: true,
-								createdAt: true,
-								...playerFlairSelect,
-							},
-						},
-					},
-				},
-				winner: true,
-				gameServer: true,
-				participants: {
-					include: { user: { select: { id: true, name: true, image: true, ...playerFlairSelect } } },
-					orderBy: { joinedAt: 'asc' },
-				},
-				mapActions: { orderBy: { order: 'asc' } },
-				maps: { orderBy: { order: 'asc' } },
-				playerStats: {
-					include: { user: { select: { id: true, name: true, image: true } } },
-					orderBy: { kills: 'desc' },
-				},
-				mapStats: { select: { userId: true, kills: true, headshotKills: true, damage: true, roundsPlayed: true, kastRounds: true, rating: true } },
-			},
-		});
-
+		const match = await sharedRead(`match:${id}`, SHARED_TTL.match, () => loadMatchView(id), { fresh: await wantsFresh(request) });
 		if (!match) {
 			return NextResponse.json({ error: 'Match not found' }, { status: 404 });
 		}
 
-		// Verified badge + real FACEIT CS2 level for every rostered player (teams or pickup sides),
-		// one FACEIT lookup per unique linked Steam account (src/lib/helpers/player-flair.ts). The
-		// raw Steam ID and badge rows are stripped; only `verified` and `faceitLevel` are returned.
-		const rosteredMembers = [...(match.teamA?.members ?? []), ...(match.teamB?.members ?? []), ...match.participants.map((p) => p.user)];
-		const withFaceitLevel = await flairMapper(rosteredMembers);
-		const { mapStats, ...matchFields } = match;
-		const matchWithFaceitLevels = {
-			...matchFields,
-			playerStats: match.playerStats.map((s) => ({ ...s, advanced: advancedStats(mapStats.filter((m) => m.userId === s.userId)) })),
-			// Effective series length: the per-match override, else the tournament default.
-			bestOf: match.bestOf ?? match.tournament.bestOf,
-			teamA: match.teamA ? { ...match.teamA, members: match.teamA.members.map(withFaceitLevel) } : null,
-			teamB: match.teamB ? { ...match.teamB, members: match.teamB.members.map(withFaceitLevel) } : null,
-			participants: match.participants.map((p) => ({ ...p, user: withFaceitLevel(p.user) })),
-		};
-
-		// The connect password is the one thing standing between "anyone who loads this public
-		// page" and "anyone who can actually play" — MatchZy's own roster whitelist aside, there's
-		// no reason to hand it to a visitor who isn't an organizer/admin or one of the two rostered
-		// sides. Strip it (not the rest of gameServer — connectIp/port alone are useless without it,
-		// and organizers/spectators still legitimately want to see server status) for everyone else.
-		const session = await getAuthSession();
-		const viewerId = session?.user?.id;
-		let canSeePassword = false;
-		if (viewerId) {
-			const isOrganizerOrAdmin = match.tournament.organizerId === viewerId || (await userHasPermission(viewerId, 'matches:manage'));
-			const isRostered = match.isPickup ? match.participants.some((p) => p.user.id === viewerId) : [...(match.teamA?.members ?? []), ...(match.teamB?.members ?? [])].some((m) => m.id === viewerId);
-			canSeePassword = isOrganizerOrAdmin || isRostered;
-		}
-
-		const responseMatch =
-			matchWithFaceitLevels.gameServer && !canSeePassword ? { ...matchWithFaceitLevels, gameServer: { ...matchWithFaceitLevels.gameServer, password: null } } : matchWithFaceitLevels;
-
-		const queuePosition = await getQueuePosition(match.id);
-
-		return NextResponse.json({ match: { ...responseMatch, queuePosition } });
+		// Strip the password, not the rest of gameServer: connectIp/port alone are useless without it,
+		// and organizers/spectators still legitimately want to see server status.
+		const hidePassword = match.gameServer !== null && !(await canSeePassword(match));
+		return NextResponse.json({ match: hidePassword ? { ...match, gameServer: { ...match.gameServer, password: null } } : match });
 	} catch (error) {
 		console.error('Error fetching match:', error);
 		return NextResponse.json({ error: error instanceof Error ? error.message : 'Internal server error' }, { status: 500 });

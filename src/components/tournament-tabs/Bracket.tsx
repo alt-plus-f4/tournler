@@ -187,7 +187,9 @@ export default function Bracket({ tournament }: { tournament: TournamentDetail }
 	const isRoundRobin = tournament.format === 'ROUND_ROBIN';
 	const isSwiss = tournament.format === 'SWISS';
 	const isStandingsOnly = isRoundRobin || isSwiss;
-	const { data, error, isLoading } = useSWR(!isUpcoming && !isStandingsOnly ? `/api/tournaments/${tournament.id}/matches` : null, fetcher, { refreshInterval: 5000 });
+	const { data, error, isLoading } = useSWR(!isUpcoming && !isStandingsOnly ? `/api/tournaments/${tournament.id}/matches` : null, fetcher, {
+		refreshInterval: tournament.status === 'COMPLETED' ? 0 : 5000,
+	});
 	const matches: BracketMatch[] = data?.matches ?? [];
 
 	if (isUpcoming) {

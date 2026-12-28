@@ -47,6 +47,9 @@ export function MatchPrediction({ matchId, teamA, teamB, status, winnerId }: Mat
 	const pctA = total === 0 ? 50 : Math.round((data.counts.teamA / total) * 100);
 	const pctB = total === 0 ? 50 : 100 - pctA;
 
+	// Past the copy shared between viewers, so your own pick shows at once.
+	const refresh = () => mutate(fetcher(`/api/matches/${matchId}/prediction?fresh=1`), { revalidate: false });
+
 	async function choose(teamId: number) {
 		if (locked || isSaving) return;
 		const removing = data?.pick === teamId;
@@ -59,10 +62,10 @@ export function MatchPrediction({ matchId, teamA, teamB, status, winnerId }: Mat
 			});
 			const body = await res.json().catch(() => null);
 			if (!res.ok) throw new Error(body?.error || 'Your pick was not saved.');
-			await mutate();
+			await refresh();
 		} catch (error) {
 			toast({ variant: 'destructive', title: 'Prediction not saved', description: error instanceof Error ? error.message : 'Try again in a moment.' });
-			await mutate();
+			await refresh().catch(() => {});
 		} finally {
 			setIsSaving(false);
 		}

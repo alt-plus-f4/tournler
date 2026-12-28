@@ -22,8 +22,8 @@ export async function CompetitionControls() {
 			startDate: true,
 			registrationOpen: true,
 			teamCapacity: true,
-			_count: { select: { teams: true, timeSlots: true } },
-			pickem: { select: { opensAt: true, locksAt: true, stoppedAt: true, _count: { select: { picks: true } } } },
+			_count: { select: { teams: true, timeSlots: true, matches: { where: { teamAId: { not: null }, teamBId: { not: null }, status: { not: 'SCHEDULED' } } } } },
+			pickem: { select: { opensAt: true, locksAt: true, stoppedAt: true, _count: { select: { picks: true, swissPicks: true } } } },
 		},
 	});
 
@@ -42,7 +42,7 @@ export async function CompetitionControls() {
 			) : (
 				<ul>
 					{tournaments.map((t) => {
-						const phase = pickemPhase(t.pickem);
+						const phase = pickemPhase(t.pickem, { started: t.format === 'SWISS' && t._count.matches > 0 });
 						const started = t.status !== 'UPCOMING';
 						return (
 							<li key={t.id} className='flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border px-[18px] py-3 text-sm first:border-t-0'>
@@ -53,12 +53,12 @@ export async function CompetitionControls() {
 									{t._count.teams}/{t.teamCapacity} · {t._count.timeSlots} slots
 								</span>
 								{started ? <StatusPill tone='line'>Reg closed</StatusPill> : t.registrationOpen ? <StatusPill tone='ready'>Reg open</StatusPill> : <StatusPill>Reg soon</StatusPill>}
-								{t.format !== 'SINGLE_ELIMINATION' ? (
+								{t.format !== 'SINGLE_ELIMINATION' && t.format !== 'SWISS' ? (
 									<StatusPill tone='line'>No pick’em</StatusPill>
 								) : phase === 'open' ? (
 									<PickemClock locksAt={t.pickem?.locksAt?.toISOString() ?? null} />
 								) : phase === 'locked' ? (
-									<StatusPill tone='line'>Pick’em locked · {t.pickem?._count.picks ?? 0}</StatusPill>
+									<StatusPill tone='line'>Pick’em locked · {(t.pickem?._count.picks ?? 0) + (t.pickem?._count.swissPicks ?? 0)}</StatusPill>
 								) : (
 									<StatusPill>Pick’em off</StatusPill>
 								)}

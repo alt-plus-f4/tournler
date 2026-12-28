@@ -54,6 +54,8 @@ Permissions are centralized in `src/lib/helpers/permissions.ts`.
 - PATCH `/api/matches/[matchId]`
   - Requires organizer ownership OR `matches:manage`
   - `action: 'START'` when every server is busy does not fail: the match stays SCHEDULED, gets `queuedAt`, and the response has `queued: true`. The oldest queued match starts by itself when a match finishes (and as a safety net on each `GET /api/tournaments/check-start` run). `action: 'DEQUEUE'` removes a match from the queue, `action: 'PRIORITIZE'` moves it to the front (409 if it is not queued). `GET /api/matches/[matchId]` includes `queuePosition` (1-based, or null).
+- GET `/api/matches/[matchId]`, `/veto`, `/draft`, `/events`, `/prediction` and GET `/api/tournaments/[slug]/{matches,standings,player-stats,predictions,pickem}`
+  - Public and polled by open pages, so the answer is shared between viewers for 1-5 seconds (`src/lib/cache/shared-read.ts`). Anything specific to one viewer (`gameServer.password`, own picks) is added or removed per request, never shared. A signed-in client passes `?fresh=1` right after its own change to skip the shared copy (not needed on `/events` or the leaderboards).
 - GET `/api/matches/[matchId]/events`
   - Public. Live game log (kills, bomb events, round results, map results) written from the game server's MatchZy webhook. `?after=<id>` returns only newer events, oldest first; without it the newest 400. Response `{ events, lastId }`; poll with `lastId`. Stores no SteamIDs.
 - POST `/api/matches/[matchId]/game-server`
@@ -77,6 +79,19 @@ Permissions are centralized in `src/lib/helpers/permissions.ts`.
 - GET `/api/tournaments/[slug]/predictions`
   - Public. Top 50 prediction leaderboard (`correct`, `total`, `points`) for the tournament.
 - PATCH `/api/tournaments/[slug]` also accepts `predictionsEnabled` (boolean), same auth as other tournament fields.
+
+### Pick'em
+
+A pick'em belongs to one tournament: a Swiss stage (3 rounds or more) or a single-elimination bracket's playoffs. Staff can link a Swiss tournament to its playoffs; the board then lists both in `stages`. Rules and scoring: `src/lib/pickem/swiss.ts` and `src/lib/pickem/bracket.ts`.
+
+- GET `/api/tournaments/[slug]/pickem`
+  - Public. Board, teams, leaderboard and, when signed in, the viewer's own picks (`mySwissPicks` / `myPicks`). How others picked is only included once picks are locked.
+- PUT `/api/tournaments/[slug]/pickem`
+  - Requires: any authenticated, non-banned user. Replaces all of the user's picks. 409 unless the pick'em is open.
+  - Swiss: `{ swissPicks: { [teamId]: "PERFECT" | "ADVANCE" | "WINLESS" } }`. Also 409 once the first match has started. 400 for a team that isn't in the tournament or too many teams in one group.
+  - Playoffs: `{ picks: { [matchId]: teamId } }`.
+- POST `/api/admin/tournaments/[id]/pickem`
+  - Requires: `tournaments:manage`. `{ action }` is `start`, `extend`, `stop`, `reset` (deletes every pick) or, on a Swiss tournament, `link` with `playoffsTournamentId` (a single-elimination tournament of the same game, or null).
 
 ### vMix feeds
 

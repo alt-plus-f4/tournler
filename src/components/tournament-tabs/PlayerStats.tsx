@@ -33,7 +33,7 @@ interface PlayerStatsProps {
 }
 
 export default function PlayerStats({ tournament }: PlayerStatsProps) {
-	const { data, error, isLoading } = useSWR(`/api/tournaments/${tournament.id}/player-stats`, fetcher, { refreshInterval: 5000 });
+	const { data, error, isLoading } = useSWR(`/api/tournaments/${tournament.id}/player-stats`, fetcher, { refreshInterval: tournament.status === 'COMPLETED' ? 0 : 5000 });
 	const stats: PlayerStatRow[] = data?.stats ?? [];
 
 	if (isLoading) {

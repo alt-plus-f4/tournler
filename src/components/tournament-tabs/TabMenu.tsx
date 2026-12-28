@@ -1,7 +1,8 @@
 'use client';
 
+import { useState } from 'react';
 import dynamic from 'next/dynamic';
-import { useSearchParams } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Skeleton } from '@/components/ui/skeleton';
 import Overview from './Overview';
@@ -41,18 +42,22 @@ interface TabMenuProps {
 }
 
 /**
- * Radix tabs (roving focus + arrow keys + tab/tabpanel wiring) with the active tab kept in
- * `?tab=`, so deep links and coming back from a match page land on the same tab. Uses the native
- * History API, which Next syncs into useSearchParams without a server round trip.
+ * Radix tabs (roving focus + arrow keys + tab/tabpanel wiring). The open tab is local state, copied to
+ * `?tab=` so deep links and coming back from a match page land on the same tab. The URL must not drive
+ * it: a router refresh that is still loading when a tab is clicked makes Next put the old URL back,
+ * which used to swallow the click. Each tab is also a real link, so a click before hydration (slow
+ * phone) loads the page on that tab instead of doing nothing.
  */
 export default function TabMenu({ tournament, podium }: TabMenuProps) {
+	const pathname = usePathname();
 	const searchParams = useSearchParams();
 	const param = searchParams.get('tab');
-	const activeTab: TabValue = isTab(param) ? param : 'overview';
+	const [activeTab, setTab] = useState<TabValue>(isTab(param) ? param : 'overview');
 
 	const setActiveTab = (value: string) => {
 		if (!isTab(value)) return;
-		const params = new URLSearchParams(searchParams.toString());
+		setTab(value);
+		const params = new URLSearchParams(window.location.search);
 		if (value === 'overview') params.delete('tab');
 		else params.set('tab', value);
 		const query = params.toString();
@@ -62,19 +67,29 @@ export default function TabMenu({ tournament, podium }: TabMenuProps) {
 	return (
 		<Tabs value={activeTab} onValueChange={setActiveTab}>
 			<div className='border-b border-border md:mx-4'>
-				{/* The original spread-out tab bar: evenly spaced on phones, wide gaps from md. Scrolls sideways
-				    if it has to; focus rings are inset so the overflow never clips them. */}
+				{/* Evenly spaced; from lg every tab fits without scrolling. Scrolls sideways if it has to; focus rings are inset so the overflow never clips them. */}
 				<TabsList
 					aria-label='Tournament sections'
-					className='flex h-auto w-full justify-between gap-2 overflow-x-auto rounded-none bg-transparent px-0 py-2 [scrollbar-width:none] md:justify-start md:gap-16 lg:gap-24 [&::-webkit-scrollbar]:hidden'
+					className='flex h-auto w-full justify-between gap-2 overflow-x-auto rounded-none bg-transparent px-0 py-2 [scrollbar-width:none] md:justify-start lg:gap-6 xl:gap-12 [&::-webkit-scrollbar]:hidden'
 				>
 					{TABS.map((tab) => (
 						<TabsTrigger
 							key={tab.value}
 							value={tab.value}
+							asChild
 							className='shrink-0 whitespace-nowrap rounded-none border-b-2 border-transparent p-2 text-sm font-medium text-muted-foreground transition-colors hover:text-white focus-visible:ring-inset focus-visible:ring-offset-0 data-[state=active]:border-white data-[state=active]:bg-transparent data-[state=active]:font-bold data-[state=active]:text-white data-[state=active]:shadow-none sm:text-base'
 						>
-							{tab.label}
+							<a
+								href={tab.value === 'overview' ? pathname : `${pathname}?tab=${tab.value}`}
+								onClick={(event) => {
+									// Let cmd/ctrl/shift-click open a new tab or window.
+									if (event.metaKey || event.ctrlKey || event.shiftKey) return;
+									event.preventDefault();
+									setActiveTab(tab.value);
+								}}
+							>
+								{tab.label}
+							</a>
 						</TabsTrigger>
 					))}
 				</TabsList>
@@ -97,7 +112,7 @@ export default function TabMenu({ tournament, podium }: TabMenuProps) {
 			<TabsContent value='stats' className='mt-0'>
 				<PlayerStats tournament={tournament} />
 			</TabsContent>
-			<TabsContent value='pickem' className='mt-0'>
+			<TabsContent value='pickem' className='mt-0 px-4 py-6 md:px-8'>
 				<Pickem slug={tournament.id} />
 			</TabsContent>
 			<TabsContent value='predictions' className='mt-0'>

@@ -80,9 +80,10 @@ export default function MatchPage() {
 
 	// A final match can't change on its own, so stop polling once it's COMPLETED.
 	const { data: match, error, isLoading, mutate } = useSWR(matchId ? `/api/matches/${matchId}` : null, fetcher, { refreshInterval: (latest) => (latest?.status === 'COMPLETED' ? 0 : 4000) });
+	// After the viewer changed something: skip the copy shared between viewers, so they see it at once.
 	const refresh = useCallback(() => {
-		mutate();
-	}, [mutate]);
+		mutate(fetcher(`/api/matches/${matchId}?fresh=1`), { revalidate: false }).catch(() => {});
+	}, [mutate, matchId]);
 	const admin = useMatchAdmin(matchId, refresh);
 
 	// Phase 1: LoL has no hosted server, so no map veto or captain draft either (see game-rules.ts —
@@ -127,12 +128,12 @@ export default function MatchPage() {
 			const response = await request();
 			const payload = await response.json().catch(() => null);
 			if (!response.ok) throw new Error(payload?.error || failTitle);
-			mutate();
+			refresh();
 			after?.();
 		} catch (e) {
 			console.error(failTitle, e);
 			// Undo the optimistic edit by refetching the server's truth.
-			if (optimistic) void mutate();
+			if (optimistic) refresh();
 			toast({ variant: 'destructive', title: failTitle, description: e instanceof Error ? e.message : undefined });
 		} finally {
 			setPendingSide(null);
@@ -147,7 +148,7 @@ export default function MatchPage() {
 			'POOL',
 			() => fetch(`/api/matches/${matchId}/join`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({}) }),
 			'Could not join',
-			() => mutateDraft(),
+			() => void mutateDraft(jsonFetcher<DraftState>(`/api/matches/${matchId}/draft?fresh=1`), { revalidate: false }).catch(() => {}),
 		);
 	// Leaving is predictable, so the viewer's slot opens up immediately; a failure refetches the real roster.
 	const leaveMatch = () =>
@@ -365,7 +366,7 @@ export default function MatchPage() {
 									onJoinPool={joinDraftPool}
 									onDraftUpdated={(next) => {
 										mutateDraft(next, false);
-										if (next.phase === 'COMPLETE') mutate();
+										if (next.phase === 'COMPLETE') refresh();
 									}}
 								/>
 							)}
@@ -378,7 +379,7 @@ export default function MatchPage() {
 									canManage={canManage}
 									onVetoUpdated={(next) => {
 										mutateVeto(next, false);
-										if (next.phase === 'COMPLETE') mutate();
+										if (next.phase === 'COMPLETE') refresh();
 									}}
 								/>
 							)}

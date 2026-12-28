@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
+import { sharedRead, SHARED_TTL } from '@/lib/cache/shared-read';
+import { wantsFresh } from '@/lib/viewer';
 import { getAuthSession } from '@/lib/auth';
 import { userHasPermission } from '@/lib/helpers/permissions';
 import { getVetoState, finalizeVeto, VetoError, VetoAction } from '@/lib/tournaments/veto';
@@ -26,7 +28,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ matc
 	const id = Number.parseInt(matchId, 10);
 	if (Number.isNaN(id)) return NextResponse.json({ error: 'Invalid match ID' }, { status: 400 });
 
-	const match = await loadMatchForVeto(id);
+	const match = await sharedRead(`veto:${id}`, SHARED_TTL.match, () => loadMatchForVeto(id), { fresh: await wantsFresh(request) });
 	if (!match) return NextResponse.json({ error: 'Match not found' }, { status: 404 });
 	if (!hostsGameServers(match.tournament.game)) return NextResponse.json({ error: new HostedServerUnsupportedError(match.tournament.game, 'veto maps for').message }, { status: 409 });
 
